@@ -389,7 +389,7 @@ async function vHome() {
     [(prods.count || 0) > 0, "Ajouter vos produits et prix", "L'IA ne donne que ces prix", "products"],
     [["groq", "gemini"].some((k) => sec.ai?.[k]?.shop || sec.ai?.[k]?.platform), "IA gratuite (Groq)", "Une clé Groq gratuite, 2 minutes", "settings"],
     [!!S.shop.fb_page_id, "Connecter la page Facebook", S.shop.fb_page_name ? "Page : " + S.shop.fb_page_name : "Jeton de page Meta", "settings"],
-    [!!S.shop.sheet_webhook_url, "Relier Google Sheets (Converty)", "Les commandes confirmées y arrivent", "settings"],
+    [!!S.shop.converty_store_id, "Connecter Converty", "Les commandes de l'IA arrivent dans Converty + confirmations WhatsApp", "settings"],
   ];
   const done = steps.filter((s) => s[0]).length;
   V.innerHTML = `
