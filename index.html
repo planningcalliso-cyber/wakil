@@ -335,6 +335,8 @@ function go(view) {
   window.scrollTo(0, 0);
 }
 
+window.addEventListener("hashchange", () => { const v = location.hash.slice(1); if (S.booted && S.profile && v && v !== S.view) go(v); });
+
 /* ===================== REALTIME ===================== */
 function subscribe() {
   S.channels.forEach((c) => sb.removeChannel(c)); S.channels = [];
