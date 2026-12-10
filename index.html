@@ -734,7 +734,7 @@ async function vSettings() {
     const tok = $("#pTok").value.trim(); if (!tok) throw new Error("Collez le jeton");
     await api("save_secrets", { fb_page_token: tok });
     const r = await api("connect_page");
-    toast("Page « " + r.page.name + " » connectée ✓" + (r.instagram ? " + Instagram ✓" : "")); await loadShops(s.id); vSettings();
+    toast("Page « " + r.page.name + " » connectée ✓" + (r.instagram ? " + Instagram ✓" : "") + (r.comments === false ? " (commentaires : autorisation manquante)" : "")); await loadShops(s.id); vSettings();
   });
   if ($("#cvConnect")) $("#cvConnect").onclick = (e) => busy(e.target, async () => { const r = await api("converty_connect_url"); location.href = r.url; });
   if ($("#cvOwnSave")) $("#cvOwnSave").onclick = (e) => busy(e.target, async () => {
