@@ -161,7 +161,7 @@ td{padding:11px 12px;border-bottom:1px solid #f0ece3;vertical-align:top}
       <label>Mot de passe</label><input id="aPass" type="password" required minlength="6" autocomplete="current-password">
       <button class="btn mint" style="width:100%;margin-top:18px" id="authBtn">Se connecter</button>
     </form>
-    <p class="small" style="margin-top:14px;text-align:center"><a href="#" id="authSwitch" style="color:var(--mint-d);font-weight:600">Créer un compte</a></p>
+    <p class="small" style="margin-top:14px;text-align:center"><a href="#" id="authSwitch" style="color:var(--mint-d);font-weight:600">Créer un compte</a> · <a href="#" id="forgot" style="color:var(--muted)">Mot de passe oublié ?</a></p>
   </div>
 </section>
 
@@ -246,7 +246,32 @@ $("#authForm").onsubmit = async (e) => {
     if (signup) toast("Compte créé. Vérifiez vos e-mails si une confirmation est demandée.");
   });
 };
-sb.auth.onAuthStateChange((_e, session) => { if (session?.user && !S.user) boot(session.user); });
+$("#forgot").onclick = async (e) => {
+  e.preventDefault();
+  const email = $("#aEmail").value.trim();
+  if (!email) return toast("Tapez d'abord votre e-mail dans le champ E-mail", true);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  toast(error ? error.message : "E-mail envoyé ✓ Ouvrez le lien reçu pour choisir un nouveau mot de passe", !!error);
+};
+function newPasswordModal() {
+  modal(`<h2>Nouveau mot de passe</h2>
+    <p class="muted small" style="margin-top:4px">Choisissez un nouveau mot de passe pour votre compte.</p>
+    <label>Nouveau mot de passe</label><input id="np1" type="password" minlength="6" autocomplete="new-password">
+    <label>Confirmez</label><input id="np2" type="password" minlength="6" autocomplete="new-password">
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn mint" id="npBtn">Enregistrer</button></div>`);
+  $("#npBtn").onclick = (e) => busy(e.target, async () => {
+    const a = $("#np1").value, b = $("#np2").value;
+    if (a.length < 6) throw new Error("6 caractères minimum");
+    if (a !== b) throw new Error("Les deux mots de passe sont différents");
+    const { error } = await sb.auth.updateUser({ password: a }); if (error) throw error;
+    closeModal(); toast("Mot de passe changé ✓");
+  });
+}
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") S.recovery = true;
+  if (session?.user && !S.user) boot(session.user).then(() => { if (S.recovery) newPasswordModal(); });
+  else if (event === "PASSWORD_RECOVERY" && S.booted) newPasswordModal();
+});
 
 async function boot(user) {
   if (S.booted) return; S.booted = true;
