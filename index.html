@@ -379,7 +379,7 @@ async function vHome() {
   const steps = [
     [!!S.shop.business_info, "Décrire la boutique pour l'IA", "Livraison, conditions, ton…", "settings"],
     [(prods.count || 0) > 0, "Ajouter vos produits et prix", "L'IA ne donne que ces prix", "products"],
-    [Object.values(sec.ai || {}).some((x) => x.shop || x.platform), "IA gratuite (GitHub Models)", "Un jeton GitHub, 2 minutes", "settings"],
+    [["groq", "gemini"].some((k) => sec.ai?.[k]?.shop || sec.ai?.[k]?.platform), "IA gratuite (Groq)", "Une clé Groq gratuite, 2 minutes", "settings"],
     [!!S.shop.fb_page_id, "Connecter la page Facebook", S.shop.fb_page_name ? "Page : " + S.shop.fb_page_name : "Jeton de page Meta", "settings"],
     [!!S.shop.sheet_webhook_url, "Relier Google Sheets (Converty)", "Les commandes confirmées y arrivent", "settings"],
   ];
@@ -630,7 +630,7 @@ function productModal(i) {
 /* ===================== RÉGLAGES ===================== */
 async function vSettings() {
   const s = S.shop; const sec = await api("secrets_status").catch((e) => ({ error: e.message }));
-  const aiOk = Object.values(sec.ai || {}).some((x) => x.shop || x.platform);
+  const aiOk = ["groq", "gemini"].some((k) => sec.ai?.[k]?.shop || sec.ai?.[k]?.platform);
   $("#view").innerHTML = `
   <div class="grid2" style="align-items:start">
     <div class="card">
@@ -651,10 +651,9 @@ async function vSettings() {
       <div class="card">
         <div class="row"><h3>1. IA gratuite</h3><span class="badge ${aiOk ? "b-green" : "b-amber"}" style="margin-left:auto">${aiOk ? "active ✓" : "à faire"}</span></div>
         <label>Moteur principal</label>
-        <select id="aiProv">${[["github", "GitHub Models (GPT-4.1 mini) — recommandé"], ["groq", "Groq (Llama 3.3 70B, open source)"], ["gemini", "Google Gemini"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "github") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul sur un autre moteur dont la clé est enregistrée. Mettez-en au moins deux.</p>
-        ${[["github_token", "github", "Jeton GitHub", "github_pat_…", 'Sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">github.com › Fine-grained token</a>, dans « Permissions », mettez <b>Models : Read</b>, puis générez.'],
-           ["groq_api_key", "groq", "Clé Groq", "gsk_…", 'Gratuite, sans carte : <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>'],
+        <select id="aiProv">${[["groq", "Groq — GPT-OSS 120B (gratuit, recommandé)"], ["gemini", "Google Gemini (gratuit)"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "groq") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul sur l'autre moteur si sa clé est enregistrée. Mettez les deux pour plus de sécurité.</p>
+        ${[["groq_api_key", "groq", "Clé Groq", "gsk_…", 'Gratuite, sans carte bancaire : <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> › Create API Key'],
            ["gemini_api_key", "gemini", "Clé Gemini", "AIza…", 'Gratuite : <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>']].map(([k, id, l, ph, h]) => `
           <label>${l} ${sec.ai?.[id]?.shop ? '<span class="badge b-green">enregistrée</span>' : sec.ai?.[id]?.platform ? '<span class="badge b-blue">plateforme</span>' : ""}</label>
           <div class="row"><input type="password" data-k="${k}" placeholder="${ph}"><button class="btn sm" onclick="saveKey(this)">OK</button></div><p class="hint">${h}</p>`).join("")}
@@ -685,7 +684,7 @@ async function vSettings() {
     const { error } = await sb.from("wk_shops").update(patch).eq("id", s.id); if (error) throw error;
     Object.assign(S.shop, patch); toast("Enregistré ✓"); loadShops(s.id);
   });
-  $("#aiProv").onchange = (e) => setShop({ ai_provider: e.target.value });
+  $("#aiProv").onchange = (e) => setShop({ ai_provider: e.target.value, ai_model: e.target.value === "groq" ? "openai/gpt-oss-120b" : null });
   $("#aiTest").onclick = (e) => busy(e.target, async () => { const r = await api("test_ai"); toast(`${r.provider} répond : ${r.reply}`); });
   $("#pSave").onclick = (e) => busy(e.target, async () => {
     const tok = $("#pTok").value.trim(); if (!tok) throw new Error("Collez le jeton");
