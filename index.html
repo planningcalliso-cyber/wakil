@@ -695,7 +695,22 @@ async function vSettings() {
           <select id="cvStatus"><option value="pending" ${s.converty_order_status !== "confirmed" ? "selected" : ""}>En attente (votre équipe rappelle le client)</option><option value="confirmed" ${s.converty_order_status === "confirmed" ? "selected" : ""}>Confirmée (le client a dit oui à l'IA)</option></select>
           <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm" id="cvSync">Réimporter mes produits</button><button class="btn sm ghost" id="cvOff">Déconnecter</button></div>`
         : `<p class="hint">Connectez votre boutique Converty en 1 clic : vos produits sont importés et chaque commande prise par l'IA arrive directement dans Converty.</p>
-          ${sec.converty_ready ? '<button class="btn sm mint" style="margin-top:8px" id="cvConnect">Connecter Converty</button>' : '<p class="hint" style="color:var(--amber)">Bientôt disponible : l\'administrateur doit d\'abord activer l\'app Converty.</p>'}`}
+          ${sec.converty_ready ? '<button class="btn sm mint" style="margin-top:8px" id="cvConnect">Connecter Converty</button>' : '<p class="hint" style="color:var(--amber)">Ajoutez d\'abord votre app Converty ci-dessous.</p>'}`}
+        <details style="margin-top:14px" ${sec.converty_own_app ? "" : ""}><summary class="small" style="cursor:pointer"><b>Votre propre app Converty</b> ${sec.converty_own_app ? '<span class="badge b-green">enregistrée</span>' : '<span class="muted">(boutique pilote)</span>'}</summary>
+          <ol class="small" style="margin:8px 0 0 18px;line-height:1.6">
+            <li>Dans Converty : <b>Intégrations › Applications › Apps externes › Intégration personnalisée › Créer</b> (seul le propriétaire de la boutique peut le faire).</li>
+            <li>Nom : <b>Wakil - Agent IA</b>, un logo, une courte description.</li>
+            <li>URL de redirection : collez celle-ci</li>
+          </ol>
+          <div class="code" style="margin-top:6px"><span>${esc(sec.converty_redirect || "")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.converty_redirect || "")}')">Copier</button></div>
+          <ol class="small" start="4" style="margin:8px 0 0 18px;line-height:1.6">
+            <li>Permissions : <b>Commandes</b> Lire + Créer + Modifier, <b>Produits</b> Lire, <b>Boutiques</b> Lire → <b>Créer l'application</b>.</li>
+            <li>Ouvrez l'app créée, copiez le <b>Client ID</b> et le <b>Client Secret</b> ici, puis cliquez sur <b>Connecter Converty</b>.</li>
+          </ol>
+          <label>Client ID</label><input id="cvOwnId" placeholder="client_id">
+          <label>Client Secret</label><input id="cvOwnSecret" type="password" placeholder="client_secret">
+          <button class="btn sm" style="margin-top:8px" id="cvOwnSave">Enregistrer</button>
+        </details>
       </div>
 
       <div class="card">
@@ -722,6 +737,11 @@ async function vSettings() {
     toast("Page « " + r.page.name + " » connectée ✓" + (r.instagram ? " + Instagram ✓" : "")); await loadShops(s.id); vSettings();
   });
   if ($("#cvConnect")) $("#cvConnect").onclick = (e) => busy(e.target, async () => { const r = await api("converty_connect_url"); location.href = r.url; });
+  if ($("#cvOwnSave")) $("#cvOwnSave").onclick = (e) => busy(e.target, async () => {
+    const id = $("#cvOwnId").value.trim(), sc = $("#cvOwnSecret").value.trim();
+    if (!id || !sc) throw new Error("Collez le Client ID et le Client Secret");
+    await api("save_secrets", { converty_client_id: id, converty_client_secret: sc }); toast("App Converty de la boutique enregistrée ✓"); vSettings();
+  });
   if ($("#cvSync")) $("#cvSync").onclick = (e) => busy(e.target, async () => { const r = await api("converty_sync_products"); toast(`${r.imported} produit(s) importé(s) depuis Converty ✓`); });
   if ($("#cvOff")) $("#cvOff").onclick = (e) => busy(e.target, async () => { await api("converty_disconnect"); toast("Converty déconnecté"); await loadShops(s.id); vSettings(); });
   if ($("#cvStatus")) $("#cvStatus").onchange = (e) => setShop({ converty_order_status: e.target.value });
