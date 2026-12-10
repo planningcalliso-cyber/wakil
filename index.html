@@ -161,6 +161,7 @@ td{padding:11px 12px;border-bottom:1px solid #f0ece3;vertical-align:top}
       <label>Mot de passe</label><input id="aPass" type="password" required minlength="6" autocomplete="current-password">
       <button class="btn mint" style="width:100%;margin-top:18px" id="authBtn">Se connecter</button>
     </form>
+    <p class="small muted" style="margin-top:10px;text-align:center"><a href="confidentialite.html" style="color:var(--muted)">Confidentialité</a> · <a href="suppression-donnees.html" style="color:var(--muted)">Suppression des données</a> · <a href="conditions.html" style="color:var(--muted)">Conditions</a></p>
     <p class="small" style="margin-top:14px;text-align:center"><a href="#" id="authSwitch" style="color:var(--mint-d);font-weight:600">Créer un compte</a> · <a href="#" id="forgot" style="color:var(--muted)">Mot de passe oublié ?</a></p>
   </div>
 </section>
@@ -703,11 +704,14 @@ async function saveKey(btn) {
 
 /* ===================== ADMIN ===================== */
 async function vAdmin() {
-  const [{ data: shops }, { data: profiles }, { data: orders }] = await Promise.all([
+  const [{ data: shops }, { data: profiles }, { data: orders }, { data: invites }] = await Promise.all([
     sb.from("wk_shops").select("*").order("created_at", { ascending: false }),
     sb.from("wk_profiles").select("*"),
     sb.from("wk_orders").select("shop_id,total,status,created_at").neq("source", "test").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()),
+    sb.from("wk_invites").select("*").is("accepted_at", null),
   ]);
+  S.adminShops = shops;
+  const pending = (id) => (invites || []).filter((i) => i.shop_id === id).map((i) => i.email);
   const byShop = {}; (orders || []).forEach((o) => { (byShop[o.shop_id] ||= { n: 0, ca: 0 }); byShop[o.shop_id].n++; if (o.status !== "annulee") byShop[o.shop_id].ca += Number(o.total); });
   const email = (id) => profiles.find((p) => p.id === id)?.email || "?";
   $("#view").innerHTML = `
@@ -718,15 +722,42 @@ async function vAdmin() {
     <div class="kpi"><div class="l">Commandes IA (30 j)</div><div class="v">${(orders || []).length}</div></div>
     <div class="kpi"><div class="l">CA généré (30 j)</div><div class="v">${dt3(Object.values(byShop).reduce((s, x) => s + x.ca, 0))}</div></div>
   </div>
-  <div class="tbl"><table><thead><tr><th>Boutique</th><th>Propriétaire</th><th>Page</th><th>Commandes 30 j</th><th>Formule</th><th>Statut</th></tr></thead><tbody>
-  ${shops.length ? "" : '<tr><td colspan="6" class="empty">Aucune boutique. Cliquez sur « + Nouvelle boutique ».</td></tr>'}${shops.map((s) => `<tr><td><a href="#" onclick="event.preventDefault();openShop('${s.id}')"><b>${esc(s.name)}</b></a><div class="small muted">créée le ${dt(s.created_at)}</div></td><td class="small">${esc(email(s.owner_id))}</td>
+  <div class="tbl"><table><thead><tr><th>Boutique</th><th>Propriétaire</th><th>Page</th><th>Commandes 30 j</th><th>Formule</th><th>Statut</th><th></th></tr></thead><tbody>
+  ${shops.length ? "" : '<tr><td colspan="6" class="empty">Aucune boutique. Cliquez sur « + Nouvelle boutique ».</td></tr>'}${shops.map((s) => `<tr><td><a href="#" onclick="event.preventDefault();openShop('${s.id}')"><b>${esc(s.name)}</b></a><div class="small muted">créée le ${dt(s.created_at)}</div></td><td class="small">${s.owner_id === S.user.id ? '<span class="muted">vous</span>' : esc(email(s.owner_id))}${pending(s.id).length ? `<div><span class="badge b-amber">invitation : ${esc(pending(s.id).join(", "))}</span></div>` : ""}<div><button class="btn sm ghost" style="margin-top:6px" onclick="inviteModal('${s.id}')">Donner au gérant</button></div></td>
     <td class="small">${s.fb_page_name ? esc(s.fb_page_name) : '<span class="muted">non connectée</span>'}</td>
     <td>${byShop[s.id]?.n || 0}<div class="small muted">${dt3(byShop[s.id]?.ca || 0)}</div></td>
     <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{plan:this.value})">${["essai", "starter", "pro", "illimite"].map((p) => `<option ${p === s.plan ? "selected" : ""}>${p}</option>`).join("")}</select></td>
-    <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td></tr>`).join("")}
+    <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td>
+    <td><button class="btn sm danger" onclick="deleteShopModal('${s.id}')">Supprimer</button></td></tr>`).join("")}
   </tbody></table></div>`;
 }
 function openShop(id) { S.shop = S.shops.find((x) => x.id === id); localStorage.setItem("wakil_shop", id); $("#shopSelect").value = id; S.conv = null; subscribe(); go("home"); }
+function inviteModal(id) {
+  const shop = S.adminShops.find((x) => x.id === id);
+  modal(`<h2>Donner « ${esc(shop.name)} » au gérant</h2>
+    <p class="muted small" style="margin-top:6px">Entrez l'e-mail du gérant. S'il a déjà un compte Wakil, la boutique lui est attribuée tout de suite. Sinon, envoyez-lui le lien ci-dessous : dès qu'il crée son compte avec cet e-mail, la boutique devient la sienne. Vous gardez l'accès en tant qu'administratrice.</p>
+    <label>E-mail du gérant</label><input id="invEmail" type="email" placeholder="gerant@exemple.com">
+    <div class="code" style="margin-top:12px"><span>${esc(location.origin + location.pathname)}</span><button class="btn sm ghost" onclick="copy('${esc(location.origin + location.pathname)}')">Copier le lien</button></div>
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Annuler</button><button class="btn mint" id="invBtn">Valider</button></div>`);
+  $("#invBtn").onclick = (e) => busy(e.target, async () => {
+    const { data, error } = await sb.rpc("wk_assign_owner", { p_shop: id, p_email: $("#invEmail").value });
+    if (error) throw error;
+    closeModal(); toast(data === "attribuee" ? "Boutique attribuée au gérant ✓" : "Invitation enregistrée : elle sera attribuée dès son inscription ✓"); await loadShops(); vAdmin();
+  });
+}
+function deleteShopModal(id) {
+  const shop = S.adminShops.find((x) => x.id === id);
+  modal(`<h2>Supprimer « ${esc(shop.name)} » ?</h2>
+    <p class="small" style="margin-top:6px;color:var(--red)">Tout sera effacé définitivement : produits, conversations, commentaires, commandes, publications et clés. Impossible d'annuler.</p>
+    <label>Tapez le nom de la boutique pour confirmer</label><input id="delName" placeholder="${esc(shop.name)}">
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Annuler</button><button class="btn danger" id="delBtn">Supprimer définitivement</button></div>`);
+  $("#delBtn").onclick = (e) => busy(e.target, async () => {
+    if ($("#delName").value.trim() !== shop.name) throw new Error("Le nom ne correspond pas");
+    const { error } = await sb.from("wk_shops").delete().eq("id", id); if (error) throw error;
+    if (S.shop?.id === id) { S.shop = null; localStorage.removeItem("wakil_shop"); }
+    closeModal(); toast("Boutique supprimée"); await loadShops(); vAdmin();
+  });
+}
 async function adminShop(id, patch) { const { error } = await sb.from("wk_shops").update(patch).eq("id", id); toast(error ? error.message : "Mis à jour ✓", !!error); }
 
 /* ===================== START ===================== */
