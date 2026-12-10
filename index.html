@@ -276,6 +276,12 @@ sb.auth.onAuthStateChange((event, session) => {
 
 async function boot(user) {
   if (S.booted) return; S.booted = true;
+  const qp = new URLSearchParams(location.search);
+  if (qp.get("converty")) {
+    const st = qp.get("converty"), m = qp.get("msg") || "";
+    setTimeout(() => toast(st === "ok" ? "✓ " + m : "Converty : " + (m || st), st !== "ok"), 800);
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   S.user = user;
   const { data: profile } = await sb.from("wk_profiles").select("*").eq("id", user.id).single();
   S.profile = profile;
@@ -505,13 +511,14 @@ async function vOrders(filter = S.orderFilter || "all") {
   $("#view").innerHTML = `
     <div class="row wrap" style="margin-bottom:12px"><div class="tabs" style="margin:0">${tabs.map((t) => `<span class="tab ${t[0] === filter ? "on" : ""}" onclick="vOrders('${t[0]}')">${t[1]}</span>`).join("")}</div>
     <button class="btn sm ghost" style="margin-left:auto" onclick="exportCSV()">Exporter CSV</button></div>
-    ${S.orders.length ? `<div class="tbl"><table><thead><tr><th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th>Sheets</th></tr></thead><tbody>
+    ${S.orders.length ? `<div class="tbl"><table><thead><tr><th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th>Converty</th><th>Sheets</th></tr></thead><tbody>
     ${S.orders.map((o) => `<tr>
       <td><b>${esc(o.ref)}</b><div class="small muted">${dt(o.created_at)}</div><span class="badge">${esc(o.source)}</span></td>
       <td><b>${esc(o.customer_name)}</b><div class="small"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><div class="small muted">${esc(o.gouvernorat)} — ${esc(o.address)}</div></td>
       <td class="small">${(o.items || []).map((i) => `${i.quantity}× ${esc(i.product)}${i.variant ? " (" + esc(i.variant) + ")" : ""}`).join("<br>")}</td>
       <td><b>${dt3(o.total)}</b><div class="small muted">dont livr. ${dt3(o.delivery_fee)}</div></td>
       <td><select style="padding:6px 8px;width:auto" onchange="setOrder('${o.id}',this.value)">${Object.entries(OST).map(([k, v]) => `<option value="${k}" ${k === o.status ? "selected" : ""}>${v[0]}</option>`).join("")}</select></td>
+      <td>${o.converty_status === "ok" ? '<span class="badge b-green">✓ créée</span>' : o.converty_status === "ignore" ? '<span class="badge">—</span>' : `<span class="badge ${o.converty_status === "erreur" ? "b-red" : "b-amber"}" title="${esc(o.converty_error)}">${o.converty_status === "erreur" ? "erreur" : "en attente"}</span><br><button class="btn sm ghost" style="margin-top:6px" onclick="busy(this,()=>api('resend_order',{order_id:'${o.id}',target:'converty'}).then(r=>{toast(r.ok?'Créée dans Converty ✓':'Échec : '+(r.error||''),!r.ok);vOrders()}))">Renvoyer</button>`}${o.converty_error && o.converty_status === "erreur" ? `<div class="small" style="color:var(--red);max-width:180px">${esc(o.converty_error)}</div>` : ""}</td>
       <td>${o.sheet_status === "ok" ? '<span class="badge b-green">✓ envoyée</span>' : o.sheet_status === "ignore" ? '<span class="badge">—</span>' : `<span class="badge ${o.sheet_status === "erreur" ? "b-red" : "b-amber"}" title="${esc(o.sheet_error)}">${o.sheet_status === "erreur" ? "erreur" : "en attente"}</span><br><button class="btn sm ghost" style="margin-top:6px" onclick="busy(this,()=>api('resend_order',{order_id:'${o.id}'}).then(r=>{toast(r.ok?'Envoyée ✓':'Échec, voir Réglages',!r.ok);vOrders()}))">Renvoyer</button>`}</td>
     </tr>`).join("")}</tbody></table></div>` : '<div class="empty card">Aucune commande ici.</div>'}`;
 }
@@ -681,7 +688,18 @@ async function vSettings() {
       </div>
 
       <div class="card">
-        <div class="row"><h3>4. Google Sheets → Converty</h3><span class="badge ${s.sheet_webhook_url ? "b-green" : "b-amber"}" style="margin-left:auto">${s.sheet_webhook_url ? "reliée ✓" : "à faire"}</span></div>
+        <div class="row"><h3>4. Converty</h3><span class="badge ${s.converty_store_id ? "b-green" : "b-amber"}" style="margin-left:auto">${s.converty_store_id ? "connectée ✓" : "à faire"}</span></div>
+        ${s.converty_store_id ? `<p class="small" style="margin-top:6px">Boutique Converty : <b>${esc(s.converty_store_name || "connectée")}</b></p>
+          <p class="hint">Chaque commande confirmée par l'IA est créée directement dans votre Converty. L'agent utilise les produits et prix importés de Converty.</p>
+          <label>Statut des commandes créées dans Converty</label>
+          <select id="cvStatus"><option value="pending" ${s.converty_order_status !== "confirmed" ? "selected" : ""}>En attente (votre équipe rappelle le client)</option><option value="confirmed" ${s.converty_order_status === "confirmed" ? "selected" : ""}>Confirmée (le client a dit oui à l'IA)</option></select>
+          <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn sm" id="cvSync">Réimporter mes produits</button><button class="btn sm ghost" id="cvOff">Déconnecter</button></div>`
+        : `<p class="hint">Connectez votre boutique Converty en 1 clic : vos produits sont importés et chaque commande prise par l'IA arrive directement dans Converty.</p>
+          ${sec.converty_ready ? '<button class="btn sm mint" style="margin-top:8px" id="cvConnect">Connecter Converty</button>' : '<p class="hint" style="color:var(--amber)">Bientôt disponible : l\'administrateur doit d\'abord activer l\'app Converty.</p>'}`}
+      </div>
+
+      <div class="card">
+        <div class="row"><h3>5. Google Sheets (optionnel)</h3><span class="badge ${s.sheet_webhook_url ? "b-green" : "b-amber"}" style="margin-left:auto">${s.sheet_webhook_url ? "reliée ✓" : "à faire"}</span></div>
         <p class="hint">Dans votre Google Sheet : Extensions › Apps Script, collez le script Wakil et remplacez le code secret par :</p>
         <div class="code"><span>${esc(sec.sheet_secret || "—")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.sheet_secret || "")}')">Copier</button></div>
         <label>URL de l'application Web (…/exec)</label>
@@ -703,6 +721,10 @@ async function vSettings() {
     const r = await api("connect_page");
     toast("Page « " + r.page.name + " » connectée ✓" + (r.instagram ? " + Instagram ✓" : "")); await loadShops(s.id); vSettings();
   });
+  if ($("#cvConnect")) $("#cvConnect").onclick = (e) => busy(e.target, async () => { const r = await api("converty_connect_url"); location.href = r.url; });
+  if ($("#cvSync")) $("#cvSync").onclick = (e) => busy(e.target, async () => { const r = await api("converty_sync_products"); toast(`${r.imported} produit(s) importé(s) depuis Converty ✓`); });
+  if ($("#cvOff")) $("#cvOff").onclick = (e) => busy(e.target, async () => { await api("converty_disconnect"); toast("Converty déconnecté"); await loadShops(s.id); vSettings(); });
+  if ($("#cvStatus")) $("#cvStatus").onchange = (e) => setShop({ converty_order_status: e.target.value });
   $("#waSave").onclick = (e) => busy(e.target, async () => {
     const r = await api("connect_whatsapp", { phone_number_id: $("#waPhone").value.trim(), waba_id: $("#waWaba").value.trim(), wa_token: $("#waTok").value.trim() });
     toast(`WhatsApp ${r.phone} connecté ✓` + (r.subscribed ? "" : " — ajoutez le WABA ID pour recevoir les messages")); await loadShops(s.id); vSettings();
@@ -737,6 +759,13 @@ async function vAdmin() {
     <div class="kpi"><div class="l">Commandes IA (30 j)</div><div class="v">${(orders || []).length}</div></div>
     <div class="kpi"><div class="l">CA généré (30 j)</div><div class="v">${dt3(Object.values(byShop).reduce((s, x) => s + x.ca, 0))}</div></div>
   </div>
+  <div class="card" style="margin-bottom:14px" id="cvAdmin"><div class="row"><h3>App Converty de la plateforme</h3><span class="badge" id="cvAdminBadge" style="margin-left:auto">…</span></div>
+    <p class="hint">Créée une seule fois dans Converty (Intégrations › Applications › Apps externes › Intégration personnalisée). Elle permet à chaque boutique de connecter SON Converty en 1 clic.</p>
+    <p class="hint" style="margin-top:8px">URI de redirection à déclarer dans l'app Converty :</p>
+    <div class="code"><span id="cvRedirect">…</span><button class="btn sm ghost" onclick="copy($('#cvRedirect').textContent)">Copier</button></div>
+    <label>Client ID</label><input id="cvCid" placeholder="client_id">
+    <label>Client secret</label><input id="cvSecret" type="password" placeholder="client_secret">
+    <button class="btn sm" style="margin-top:10px" id="cvAdminSave">Enregistrer</button></div>
   <div class="tbl"><table><thead><tr><th>Boutique</th><th>Propriétaire</th><th>Page</th><th>Commandes 30 j</th><th>Formule</th><th>Statut</th><th></th></tr></thead><tbody>
   ${shops.length ? "" : '<tr><td colspan="6" class="empty">Aucune boutique. Cliquez sur « + Nouvelle boutique ».</td></tr>'}${shops.map((s) => `<tr><td><a href="#" onclick="event.preventDefault();openShop('${s.id}')"><b>${esc(s.name)}</b></a><div class="small muted">créée le ${dt(s.created_at)}</div></td><td class="small">${s.owner_id === S.user.id ? '<span class="muted">vous</span>' : esc(email(s.owner_id))}${pending(s.id).length ? `<div><span class="badge b-amber">invitation : ${esc(pending(s.id).join(", "))}</span></div>` : ""}<div><button class="btn sm ghost" style="margin-top:6px" onclick="inviteModal('${s.id}')">Donner au gérant</button></div></td>
     <td class="small">${s.fb_page_name ? esc(s.fb_page_name) : '<span class="muted">non connectée</span>'}</td>
@@ -745,6 +774,19 @@ async function vAdmin() {
     <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td>
     <td><button class="btn sm danger" onclick="deleteShopModal('${s.id}')">Supprimer</button></td></tr>`).join("")}
   </tbody></table></div>`;
+  cvAdminLoad();
+}
+async function cvAdminLoad() {
+  try {
+    const r = await api("platform_status");
+    $("#cvRedirect").textContent = r.converty.redirect_uri;
+    const ok = r.converty.client_id && r.converty.client_secret;
+    $("#cvAdminBadge").textContent = ok ? "activée ✓" : "à configurer"; $("#cvAdminBadge").className = "badge " + (ok ? "b-green" : "b-amber");
+  } catch (e) { $("#cvAdminBadge").textContent = "erreur"; }
+  $("#cvAdminSave").onclick = (e) => busy(e.target, async () => {
+    await api("platform_set_converty", { client_id: $("#cvCid").value, client_secret: $("#cvSecret").value });
+    $("#cvCid").value = ""; $("#cvSecret").value = ""; toast("App Converty enregistrée ✓"); cvAdminLoad();
+  });
 }
 function openShop(id) { S.shop = S.shops.find((x) => x.id === id); localStorage.setItem("wakil_shop", id); $("#shopSelect").value = id; S.conv = null; subscribe(); go("home"); }
 function inviteModal(id) {
