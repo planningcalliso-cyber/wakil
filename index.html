@@ -659,12 +659,14 @@ async function vSettings() {
       <div class="card">
         <div class="row"><h3>1. IA gratuite</h3><span class="badge ${aiOk ? "b-green" : "b-amber"}" style="margin-left:auto">${aiOk ? "active ✓" : "à faire"}</span></div>
         <label>Moteur principal</label>
-        <select id="aiProv">${[["groq", "Groq — GPT-OSS 120B (gratuit, recommandé)"], ["gemini", "Google Gemini (gratuit)"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "groq") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-        <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul sur l'autre moteur si sa clé est enregistrée. Mettez les deux pour plus de sécurité.</p>
+        <select id="aiProv">${[["groq", "Groq — GPT-OSS 120B (gratuit, recommandé)"], ["cerebras", "Cerebras — GPT-OSS 120B (gratuit, très rapide)"], ["gemini", "Google Gemini (gratuit)"], ["openrouter", "OpenRouter — modèles gratuits"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "groq") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul au suivant (Groq → Cerebras → Gemini → OpenRouter). Plus vous mettez de clés, moins il y a de coupures.</p>
         ${[["groq_api_key", "groq", "Clé Groq", "gsk_…", 'Gratuite, sans carte bancaire : <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> › Create API Key'],
-           ["gemini_api_key", "gemini", "Clé Gemini", "AIza…", 'Gratuite : <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>']].map(([k, id, l, ph, h]) => `
+           ["cerebras_api_key", "cerebras", "Clé Cerebras (secours n°1)", "csk-…", 'Gratuite, sans carte : <a href="https://cloud.cerebras.ai" target="_blank">cloud.cerebras.ai</a> › API Keys'],
+           ["gemini_api_key", "gemini", "Clé Gemini (secours n°2)", "AIza…", 'Gratuite : <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>'],
+           ["openrouter_api_key", "openrouter", "Clé OpenRouter (dernier recours)", "sk-or-…", 'Gratuite (50 messages/jour) : <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>']].map(([k, id, l, ph, h]) => `
           <label>${l} ${sec.ai?.[id]?.shop ? '<span class="badge b-green">enregistrée</span>' : sec.ai?.[id]?.platform ? '<span class="badge b-blue">plateforme</span>' : ""}</label>
-          <div class="row"><input type="password" data-k="${k}" placeholder="${ph}"><button class="btn sm" onclick="saveKey(this)">OK</button></div><p class="hint">${h}</p>`).join("")}
+          <div class="row"><input type="password" data-k="${k}" placeholder="${ph}"><button class="btn sm" onclick="saveKey(this)">OK</button>${sec.ai?.[id]?.shop || sec.ai?.[id]?.platform ? `<button class="btn sm ghost" onclick="busy(this,()=>api('test_ai',{provider:'${id}'}).then(r=>toast(r.provider+' répond : '+r.reply)))">Tester</button>` : ""}</div><p class="hint">${h}</p>`).join("")}
         <button class="btn sm ghost" style="margin-top:10px" id="aiTest">Tester l'IA</button>
       </div>
 
