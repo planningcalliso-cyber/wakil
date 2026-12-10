@@ -264,7 +264,7 @@ function newPasswordModal() {
     if (a.length < 6) throw new Error("6 caractères minimum");
     if (a !== b) throw new Error("Les deux mots de passe sont différents");
     const { error } = await sb.auth.updateUser({ password: a }); if (error) throw error;
-    closeModal(); toast("Mot de passe changé ✓");
+    closeModal(); toast("Mot de passe changé ✓"); if (!S.shops.length) newShopModal(true); else go("home");
   });
 }
 sb.auth.onAuthStateChange((event, session) => {
