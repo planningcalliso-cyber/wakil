@@ -435,7 +435,7 @@ async function refreshConvs() {
     <div class="conv ${c.id === S.conv ? "on" : ""}" onclick="openConv('${c.id}')">
       <div class="avatar">${esc(initials(c.customer_name))}</div>
       <div class="grow" style="min-width:0">
-        <div class="n">${esc(c.customer_name || "Client")} ${c.needs_human ? '<span class="badge b-red">humain</span>' : c.ai_paused ? '<span class="badge b-amber">pause</span>' : ""}${c.channel === "instagram" ? '<span class="badge b-blue">IG</span>' : ""}<span class="muted small" style="margin-left:auto;font-weight:400">${ago(c.last_message_at)}</span></div>
+        <div class="n">${esc(c.customer_name || "Client")} ${c.needs_human ? '<span class="badge b-red">humain</span>' : c.ai_paused ? '<span class="badge b-amber">pause</span>' : ""}${c.channel === "instagram" ? '<span class="badge b-blue">Instagram</span>' : c.channel === "whatsapp" ? '<span class="badge b-green">WhatsApp</span>' : '<span class="badge">Messenger</span>'}<span class="muted small" style="margin-left:auto;font-weight:400">${ago(c.last_message_at)}</span></div>
         <div class="p">${esc(c.last_message)}</div>
       </div></div>`).join("") : '<div class="empty">Aucune conversation.<br><span class="small">Les messages Messenger apparaîtront ici en direct.</span></div>';
 }
@@ -481,7 +481,7 @@ async function vComments() {
   $("#view").innerHTML = `<p class="muted small" style="margin-bottom:12px">L'IA répond publiquement en 1 phrase et envoie le prix en message privé — la technique qui transforme les commentaires en commandes.</p>
   <div class="list">${(data || []).length ? data.map((c) => `
     <div class="item">
-      <div class="item-h"><b>${esc(c.from_name || "Utilisateur")}</b>
+      <div class="item-h"><b>${esc(c.from_name || "Utilisateur")}</b><span class="badge ${c.channel === "instagram" ? "b-blue" : ""}">${c.channel === "instagram" ? "Instagram" : "Facebook"}</span>
         ${c.sentiment ? `<span class="badge ${sentB[c.sentiment] || ""}">${esc(c.sentiment)}</span>` : ""}
         <span class="badge ${stB[c.status][1]}">${stB[c.status][0]}</span>${c.hidden ? '<span class="badge b-red">masqué</span>' : ""}
         <span class="muted small" style="margin-left:auto">${ago(c.created_at)}</span></div>
@@ -662,8 +662,8 @@ async function vSettings() {
       </div>
 
       <div class="card">
-        <div class="row"><h3>2. Page Facebook</h3><span class="badge ${s.fb_page_id ? "b-green" : "b-amber"}" style="margin-left:auto">${s.fb_page_id ? "connectée ✓" : "à faire"}</span></div>
-        ${s.fb_page_id ? `<p class="small" style="margin-top:6px">Page : <b>${esc(s.fb_page_name)}</b> (${esc(s.fb_page_id)})${s.ig_account_id ? " + Instagram ✓" : ""}</p>` : ""}
+        <div class="row"><h3>2. Page Facebook + Instagram</h3><span class="badge ${s.fb_page_id ? "b-green" : "b-amber"}" style="margin-left:auto">${s.fb_page_id ? "connectée ✓" : "à faire"}</span></div>
+        ${s.fb_page_id ? `<p class="small" style="margin-top:6px">Page : <b>${esc(s.fb_page_name)}</b> (${esc(s.fb_page_id)})</p><p class="small">${s.ig_account_id ? "Instagram : relié ✓ (messages + commentaires)" : '<span class="muted">Instagram : non relié — liez votre compte Instagram professionnel à la page, puis recliquez sur Connecter.</span>'}</p>` : ""}
         <p class="hint">Collez le <b>jeton d'accès de la page</b> (longue durée) depuis Meta Developers. Le bouton vérifie le jeton et abonne la page aux messages et commentaires.</p>
         <div class="row" style="margin-top:8px"><input id="pTok" type="password" placeholder="EAAG…"><button class="btn sm" id="pSave">Connecter</button></div>
         <p class="hint" style="margin-top:12px">URL de rappel du webhook (à mettre dans l'app Meta) :</p>
@@ -671,7 +671,17 @@ async function vSettings() {
       </div>
 
       <div class="card">
-        <div class="row"><h3>3. Google Sheets → Converty</h3><span class="badge ${s.sheet_webhook_url ? "b-green" : "b-amber"}" style="margin-left:auto">${s.sheet_webhook_url ? "reliée ✓" : "à faire"}</span></div>
+        <div class="row"><h3>3. WhatsApp</h3><span class="badge ${s.wa_phone_number_id ? "b-green" : ""}" style="margin-left:auto">${s.wa_phone_number_id ? "connecté ✓" : "optionnel"}</span></div>
+        ${s.wa_phone_number_id ? `<p class="small" style="margin-top:6px">Numéro : <b>${esc(s.wa_display_phone || s.wa_phone_number_id)}</b> <button class="btn sm ghost" id="waOff" style="margin-left:8px">Déconnecter</button></p>` : ""}
+        <p class="hint">WhatsApp Business (API officielle Meta). Les réponses aux clients qui écrivent en premier sont gratuites.</p>
+        <label>Identifiant du numéro (Phone number ID)</label><input id="waPhone" value="${esc(s.wa_phone_number_id)}" placeholder="1234567890…">
+        <label>Identifiant du compte WhatsApp Business (WABA ID)</label><input id="waWaba" value="${esc(s.wa_business_account_id)}" placeholder="1234567890…">
+        <label>Jeton d'accès permanent ${sec.has_wa_token ? '<span class="badge b-green">enregistré</span>' : ""}</label><input id="waTok" type="password" placeholder="EAAG…">
+        <button class="btn sm" style="margin-top:10px" id="waSave">Connecter WhatsApp</button>
+      </div>
+
+      <div class="card">
+        <div class="row"><h3>4. Google Sheets → Converty</h3><span class="badge ${s.sheet_webhook_url ? "b-green" : "b-amber"}" style="margin-left:auto">${s.sheet_webhook_url ? "reliée ✓" : "à faire"}</span></div>
         <p class="hint">Dans votre Google Sheet : Extensions › Apps Script, collez le script Wakil et remplacez le code secret par :</p>
         <div class="code"><span>${esc(sec.sheet_secret || "—")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.sheet_secret || "")}')">Copier</button></div>
         <label>URL de l'application Web (…/exec)</label>
@@ -691,8 +701,13 @@ async function vSettings() {
     const tok = $("#pTok").value.trim(); if (!tok) throw new Error("Collez le jeton");
     await api("save_secrets", { fb_page_token: tok });
     const r = await api("connect_page");
-    toast("Page « " + r.page.name + " » connectée ✓"); await loadShops(s.id); vSettings();
+    toast("Page « " + r.page.name + " » connectée ✓" + (r.instagram ? " + Instagram ✓" : "")); await loadShops(s.id); vSettings();
   });
+  $("#waSave").onclick = (e) => busy(e.target, async () => {
+    const r = await api("connect_whatsapp", { phone_number_id: $("#waPhone").value.trim(), waba_id: $("#waWaba").value.trim(), wa_token: $("#waTok").value.trim() });
+    toast(`WhatsApp ${r.phone} connecté ✓` + (r.subscribed ? "" : " — ajoutez le WABA ID pour recevoir les messages")); await loadShops(s.id); vSettings();
+  });
+  if ($("#waOff")) $("#waOff").onclick = (e) => busy(e.target, async () => { await api("disconnect_whatsapp"); toast("WhatsApp déconnecté"); await loadShops(s.id); vSettings(); });
   $("#shSave").onclick = (e) => busy(e.target, async () => { await setShop({ sheet_webhook_url: $("#shUrl").value.trim() || null }); vSettings(); });
   $("#shTest").onclick = (e) => busy(e.target, async () => { await api("test_sheet"); toast("Ligne test ajoutée dans Google Sheets ✓"); });
 }
