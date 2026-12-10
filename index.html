@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wakil — Agent IA pour boutiques</title>
+<meta name="theme-color" content="#0d2b22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --ink:#0d2b22; --ink2:#14382d; --mint:#2fd39a; --mint-d:#16a877; --sand:#f6f3ec; --card:#fff;
+  --line:#e6e1d6; --muted:#6c756f; --red:#e5484d; --amber:#f5a524; --blue:#3e7bfa;
+  --r:14px; --sh:0 1px 2px rgba(13,43,34,.06),0 4px 16px rgba(13,43,34,.06);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,sans-serif;background:var(--sand);color:var(--ink);font-size:15px;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.brand{font-family:'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.02em}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--mint-d);box-shadow:0 0 0 3px rgba(47,211,154,.18)}
+textarea{resize:vertical;min-height:84px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px;color:var(--ink2)}
+.hint{font-size:12.5px;color:var(--muted);margin-top:5px;line-height:1.45}
+.btn{display:inline-flex;align-items:center;gap:8px;justify-content:center;border:0;border-radius:10px;padding:11px 16px;font-weight:600;background:var(--ink);color:#fff;transition:.15s}
+.btn:hover{background:var(--ink2)}
+.btn.mint{background:var(--mint);color:var(--ink)}.btn.mint:hover{background:#4fe0ad}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.ghost:hover{background:#fff}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:8px}
+.btn.danger{background:#fff;color:var(--red);border:1px solid #f3c7c8}
+.btn:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:10px;align-items:center}.wrap{flex-wrap:wrap}.grow{flex:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:3px 8px;border-radius:99px;background:#eef1ee;color:var(--ink2);white-space:nowrap}
+.b-green{background:#dcf8ec;color:#0b7a52}.b-red{background:#fde4e4;color:#b42326}.b-amber{background:#fff1d6;color:#9a5b00}.b-blue{background:#e2ebff;color:#2453c4}
+.muted{color:var(--muted)}.small{font-size:13px}
+.hidden{display:none!important}
+
+/* ---------- Auth ---------- */
+#auth{min-height:100%;display:grid;place-items:center;padding:24px;background:
+  radial-gradient(1200px 500px at 10% -10%,rgba(47,211,154,.25),transparent 60%),var(--ink)}
+.auth-box{width:100%;max-width:400px;background:var(--sand);border-radius:20px;padding:28px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:var(--mint);display:grid;place-items:center;font-weight:800;color:var(--ink);font-family:'Bricolage Grotesque';font-size:20px}
+.brand{font-size:24px;font-weight:800}
+.brand small{font-family:Inter;font-weight:500;font-size:13px;color:var(--muted);margin-left:6px}
+
+/* ---------- Shell ---------- */
+#app{display:flex;min-height:100%}
+nav.side{width:232px;flex-shrink:0;background:var(--ink);color:#cfe3da;padding:18px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:2px}
+nav.side .logo{color:#fff;padding:4px 8px 18px}
+nav.side a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:inherit;text-decoration:none;font-weight:500;font-size:14.5px;cursor:pointer}
+nav.side a:hover{background:rgba(255,255,255,.06)}
+nav.side a.on{background:var(--mint);color:var(--ink)}
+nav.side a .count{margin-left:auto;background:var(--red);color:#fff;font-size:11px;padding:1px 7px;border-radius:99px}
+nav.side .foot{margin-top:auto;font-size:12.5px;padding:10px;opacity:.8}
+.ico{width:18px;height:18px;flex-shrink:0}
+main{flex:1;min-width:0;padding:22px 26px 100px;max-width:1180px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.top h1{font-size:26px;font-weight:800;margin-right:auto}
+.shop-select{width:auto;min-width:180px;font-weight:600;background:#fff}
+nav.bottom{display:none}
+
+/* ---------- KPIs ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.kpi .v{font-family:'Bricolage Grotesque';font-size:28px;font-weight:800;margin-top:4px}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:500}
+.kpi.dark{background:var(--ink);color:#fff;border-color:var(--ink)}.kpi.dark .l{color:#a9c9bc}
+.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.check:first-of-type{border-top:0}
+.dot{width:22px;height:22px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-size:12px;font-weight:700;background:#eee;color:#888}
+.dot.ok{background:var(--mint);color:var(--ink)}
+
+/* ---------- Inbox ---------- */
+.inbox{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 110px);min-height:480px;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.convs{border-right:1px solid var(--line);overflow-y:auto}
+.conv{padding:13px 14px;border-bottom:1px solid #f0ece3;cursor:pointer;display:flex;gap:11px}
+.conv:hover{background:#faf8f3}.conv.on{background:#effaf5}
+.avatar{width:38px;height:38px;border-radius:50%;background:#dbe7e1;color:var(--ink2);display:grid;place-items:center;font-weight:700;flex-shrink:0;font-size:14px}
+.conv .n{font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.conv .p{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.thread{display:flex;flex-direction:column;min-width:0}
+.thread-h{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:#fbfaf6}
+.m{max-width:75%;padding:9px 13px;border-radius:16px;font-size:14.5px;line-height:1.42;white-space:pre-wrap;word-wrap:break-word}
+.m.customer{background:#fff;border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:5px}
+.m.ai{background:var(--ink);color:#fff;align-self:flex-end;border-bottom-right-radius:5px}
+.m.agent{background:var(--blue);color:#fff;align-self:flex-end;border-bottom-right-radius:5px}
+.m.system{align-self:center;background:#fff6dd;color:#7a5200;font-size:12.5px;border-radius:8px;max-width:90%;text-align:center}
+.m .who{font-size:10.5px;opacity:.65;margin-bottom:2px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
+.composer textarea{min-height:44px;height:44px}
+.switch{position:relative;width:42px;height:24px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:#cfd6d2;border-radius:99px;transition:.2s;cursor:pointer}
+.switch span:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--mint-d)}
+.switch input:checked+span:before{transform:translateX(18px)}
+.toggle-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.toggle-row:first-child{border-top:0}
+
+/* ---------- Lists ---------- */
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.item-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.reply{margin-top:8px;padding:8px 11px;border-left:3px solid var(--mint);background:#f5fbf8;border-radius:0 8px 8px 0;font-size:13.5px}
+.reply.priv{border-color:var(--blue);background:#f2f6ff}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);background:#fbfaf6}
+td{padding:11px 12px;border-bottom:1px solid #f0ece3;vertical-align:top}
+.tbl{border:1px solid var(--line);border-radius:var(--r);overflow:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.variants{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.variant .angle{font-size:12px;font-weight:700;color:var(--mint-d);text-transform:uppercase;letter-spacing:.05em}
+.variant .pt{white-space:pre-wrap;font-size:14px;line-height:1.5;margin:8px 0;direction:auto}
+.empty{text-align:center;padding:40px 16px;color:var(--muted)}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#f2efe7;padding:9px 11px;border-radius:8px;word-break:break-all;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.sim{height:calc(100vh - 220px);min-height:420px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:12px;font-size:14px;z-index:99;box-shadow:var(--sh);max-width:90vw;transition:.25s;opacity:0;pointer-events:none}
+#toast.show{opacity:1}
+#toast.err{background:var(--red)}
+.modal-bg{position:fixed;inset:0;background:rgba(13,43,34,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:var(--sand);border-radius:18px;padding:22px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto}
+.back-btn{display:none}
+
+@media (max-width:900px){
+  nav.side{display:none}
+  main{padding:14px 14px 96px}
+  .top h1{font-size:22px}
+  nav.bottom{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--ink);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40;overflow-x:auto;gap:2px}
+  nav.bottom a{flex:1;min-width:62px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:#a9c9bc;padding:6px 2px;border-radius:10px;text-decoration:none;position:relative}
+  nav.bottom a.on{color:var(--mint)}
+  nav.bottom a .count{position:absolute;top:2px;right:12px;background:var(--red);color:#fff;font-size:9.5px;padding:0 5px;border-radius:99px}
+  .kpis{grid-template-columns:1fr 1fr}
+  .grid2,.variants{grid-template-columns:1fr}
+  .inbox{grid-template-columns:1fr;height:calc(100vh - 170px)}
+  .inbox.open .convs{display:none}
+  .inbox:not(.open) .thread{display:none}
+  .back-btn{display:inline-flex}
+  .m{max-width:86%}
+  .shop-select{min-width:0;flex:1}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= AUTH ================= -->
+<section id="auth" class="hidden">
+  <div class="auth-box">
+    <div class="logo" style="margin-bottom:6px"><div class="logo-mark">و</div><div class="brand">Wakil<small>agent IA</small></div></div>
+    <p class="muted small" style="margin-bottom:10px">Répond à vos clients sur Messenger, confirme les commandes, gère les commentaires et écrit vos publicités.</p>
+    <form id="authForm">
+      <div id="nameWrap" class="hidden"><label>Nom complet</label><input id="aName" autocomplete="name"></div>
+      <label>E-mail</label><input id="aEmail" type="email" required autocomplete="email">
+      <label>Mot de passe</label><input id="aPass" type="password" required minlength="6" autocomplete="current-password">
+      <button class="btn mint" style="width:100%;margin-top:18px" id="authBtn">Se connecter</button>
+    </form>
+    <p class="small" style="margin-top:14px;text-align:center"><a href="#" id="authSwitch" style="color:var(--mint-d);font-weight:600">Créer un compte</a></p>
+  </div>
+</section>
+
+<!-- ================= APP ================= -->
+<section id="app" class="hidden">
+  <nav class="side" id="sideNav"></nav>
+  <main>
+    <div class="top">
+      <h1 id="title">Accueil</h1>
+      <select id="shopSelect" class="shop-select"></select>
+      <button class="btn sm ghost" id="newShopBtn" title="Nouvelle boutique">+ Boutique</button>
+    </div>
+    <div id="view"></div>
+  </main>
+  <nav class="bottom" id="bottomNav"></nav>
+</section>
+
+<div id="toast"></div>
+<div id="modalRoot"></div>
+
+<script>
+/* ===================== CONFIG ===================== */
+const SUPABASE_URL = "https://nwdaczjidzlxkltcpepy.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im53ZGFjemppZHpseGtsdGNwZXB5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODQwOTEsImV4cCI6MjExMTQ2MDA5MX0.NvWdoc78II1MZt3Dlh4BsuT1xnr92AGcdAm7uOD18Rs";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ===================== HELPERS ===================== */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const dt = (d) => d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; if (s < 60) return "à l'instant"; if (s < 3600) return Math.floor(s / 60) + " min"; if (s < 86400) return Math.floor(s / 3600) + " h"; return Math.floor(s / 86400) + " j"; };
+const dt3 = (n) => Number(n || 0).toFixed(3).replace(/\.?0+$/, "") + " DT";
+const initials = (n) => (n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+function toast(msg, err = false) { const t = $("#toast"); t.textContent = msg; t.className = "show" + (err ? " err" : ""); clearTimeout(t._h); t._h = setTimeout(() => (t.className = ""), 3200); }
+async function api(action, body = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/wakil-api`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ action, shop_id: S.shop?.id, ...body }),
+  });
+  const data = await r.json().catch(() => ({ error: "Réponse invalide" }));
+  if (!r.ok || data.error) throw new Error(data.error || "Erreur");
+  return data;
+}
+async function busy(btn, fn) { const t = btn.innerHTML; btn.disabled = true; btn.innerHTML = "…"; try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = t; } }
+function copy(text) { navigator.clipboard.writeText(text).then(() => toast("Copié ✓")); }
+
+const IC = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  com: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
+  box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  ad: '<path d="M3 10v4h3l6 5V5L6 10z"/><path d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/>',
+  bot: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01"/>',
+  tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  crown: '<path d="M3 7l4 4 5-7 5 7 4-4-2 12H5z"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+};
+const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+
+/* ===================== STATE ===================== */
+const S = { user: null, profile: null, shops: [], shop: null, view: "home", conv: null, channels: [], counts: {} };
+const VIEWS = [
+  ["home", "Accueil", "home"], ["messages", "Messages", "msg"], ["comments", "Commentaires", "com"],
+  ["orders", "Commandes", "box"], ["ads", "Publicités", "ad"], ["test", "Tester l'agent", "bot"],
+  ["products", "Produits", "tag"], ["settings", "Réglages", "cog"],
+];
+
+/* ===================== AUTH ===================== */
+let signup = false;
+$("#authSwitch").onclick = (e) => { e.preventDefault(); signup = !signup; $("#nameWrap").classList.toggle("hidden", !signup); $("#authBtn").textContent = signup ? "Créer mon compte" : "Se connecter"; $("#authSwitch").textContent = signup ? "J'ai déjà un compte" : "Créer un compte"; };
+$("#authForm").onsubmit = async (e) => {
+  e.preventDefault();
+  await busy($("#authBtn"), async () => {
+    const email = $("#aEmail").value.trim(), password = $("#aPass").value;
+    const { error } = signup
+      ? await sb.auth.signUp({ email, password, options: { data: { full_name: $("#aName").value.trim() } } })
+      : await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    if (signup) toast("Compte créé. Vérifiez vos e-mails si une confirmation est demandée.");
+  });
+};
+sb.auth.onAuthStateChange((_e, session) => { if (session?.user && !S.user) boot(session.user); });
+
+async function boot(user) {
+  if (S.booted) return; S.booted = true;
+  S.user = user;
+  const { data: profile } = await sb.from("wk_profiles").select("*").eq("id", user.id).single();
+  S.profile = profile;
+  $("#auth").classList.add("hidden"); $("#app").classList.remove("hidden");
+  if (profile?.role === "admin" && !VIEWS.find((v) => v[0] === "admin")) VIEWS.push(["admin", "Administration", "crown"]);
+  await loadShops();
+  if (!S.shops.length) return newShopModal(true);
+  go(location.hash.slice(1) || "home");
+}
+
+async function loadShops(selectId) {
+  const { data } = await sb.from("wk_shops").select("*").order("created_at");
+  S.shops = data || [];
+  const keep = selectId || localStorage.getItem("wakil_shop");
+  S.shop = S.shops.find((s) => s.id === keep) || S.shops.find((s) => s.owner_id === S.user.id) || S.shops[0] || null;
+  $("#shopSelect").innerHTML = S.shops.map((s) => `<option value="${s.id}" ${s.id === S.shop?.id ? "selected" : ""}>${esc(s.name)}${S.profile.role === "admin" && s.owner_id !== S.user.id ? " (client)" : ""}</option>`).join("");
+  subscribe();
+}
+$("#shopSelect").onchange = (e) => { S.shop = S.shops.find((s) => s.id === e.target.value); localStorage.setItem("wakil_shop", S.shop.id); S.conv = null; subscribe(); go(S.view); };
+$("#newShopBtn").onclick = () => newShopModal();
+
+function newShopModal(first = false) {
+  modal(`<h2>${first ? "Bienvenue 👋 Créez votre boutique" : "Nouvelle boutique"}</h2>
+    <p class="muted small" style="margin-top:4px">Une boutique = une page Facebook + une boutique Converty.</p>
+    <label>Nom de la boutique</label><input id="nsName" placeholder="ex : Efrezli">
+    <label>Lien de la boutique Converty (facultatif)</label><input id="nsUrl" placeholder="https://maboutique.converty.shop">
+    <div class="row" style="margin-top:18px;justify-content:flex-end">${first ? "" : '<button class="btn ghost" onclick="closeModal()">Annuler</button>'}<button class="btn mint" id="nsBtn">Créer</button></div>`);
+  $("#nsBtn").onclick = (e) => busy(e.target, async () => {
+    const name = $("#nsName").value.trim(); if (!name) throw new Error("Donnez un nom");
+    const { data, error } = await sb.from("wk_shops").insert({ owner_id: S.user.id, name, converty_url: $("#nsUrl").value.trim() || null }).select().single();
+    if (error) throw error;
+    localStorage.setItem("wakil_shop", data.id); closeModal(); await loadShops(data.id); go("settings"); toast("Boutique créée — configurez-la ici");
+  });
+}
+
+function modal(html) { $("#modalRoot").innerHTML = `<div class="modal-bg"><div class="modal">${html}</div></div>`; }
+function closeModal() { $("#modalRoot").innerHTML = ""; }
+
+/* ===================== NAV ===================== */
+function renderNav() {
+  const c = S.counts;
+  const link = (v) => `<a class="${S.view === v[0] ? "on" : ""}" onclick="go('${v[0]}')">${icon(v[2])}<span>${v[1]}</span>${v[0] === "messages" && c.human ? `<span class="count">${c.human}</span>` : ""}</a>`;
+  $("#sideNav").innerHTML = `<div class="logo"><div class="logo-mark">و</div><div class="brand">Wakil</div></div>${VIEWS.map(link).join("")}
+    <div class="foot">${esc(S.profile?.email)}<br><a onclick="logout()" style="padding:6px 0;color:#fff">${icon("out")} Déconnexion</a></div>`;
+  $("#bottomNav").innerHTML = VIEWS.filter((v) => !["products"].includes(v[0])).map((v) =>
+    `<a class="${S.view === v[0] ? "on" : ""}" onclick="go('${v[0]}')">${icon(v[2])}<span>${v[1].replace("Tester l'agent", "Tester").replace("Administration", "Admin").replace("Commentaires", "Comment.")}</span>${v[0] === "messages" && c.human ? `<span class="count">${c.human}</span>` : ""}</a>`).join("");
+}
+async function logout() { await sb.auth.signOut(); location.reload(); }
+function go(view) {
+  if (!VIEWS.find((v) => v[0] === view)) view = "home";
+  S.view = view; location.hash = view;
+  $("#title").textContent = VIEWS.find((v) => v[0] === view)[1];
+  renderNav();
+  ({ home: vHome, messages: vMessages, comments: vComments, orders: vOrders, ads: vAds, test: vTest, products: vProducts, settings: vSettings, admin: vAdmin })[view]();
+  window.scrollTo(0, 0);
+}
+
+/* ===================== REALTIME ===================== */
+function subscribe() {
+  S.channels.forEach((c) => sb.removeChannel(c)); S.channels = [];
+  if (!S.shop) return;
+  const f = `shop_id=eq.${S.shop.id}`;
+  const ch = sb.channel("shop-" + S.shop.id)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "wk_messages", filter: f }, (p) => {
+      if (S.view === "messages" && S.conv === p.new.conversation_id) appendMsg(p.new);
+      if (S.view === "messages") refreshConvs();
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "wk_conversations", filter: f }, () => { refreshCounts(); if (S.view === "messages") refreshConvs(); })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "wk_orders", filter: f }, (p) => { if (p.new.source !== "test") toast(`🛒 Nouvelle commande ${p.new.ref} — ${dt3(p.new.total)}`); if (S.view === "orders" || S.view === "home") go(S.view); })
+    .on("postgres_changes", { event: "*", schema: "public", table: "wk_comments", filter: f }, () => { if (S.view === "comments") vComments(); })
+    .subscribe();
+  S.channels.push(ch);
+  refreshCounts();
+}
+async function refreshCounts() {
+  if (!S.shop) return;
+  const { count } = await sb.from("wk_conversations").select("id", { count: "exact", head: true }).eq("shop_id", S.shop.id).eq("needs_human", true);
+  S.counts.human = count || 0; renderNav();
+}
+
+/* ===================== ACCUEIL ===================== */
+async function vHome() {
+  const V = $("#view"); V.innerHTML = '<div class="empty">Chargement…</div>';
+  const sid = S.shop.id, today = new Date(); today.setHours(0, 0, 0, 0);
+  const week = new Date(Date.now() - 7 * 864e5).toISOString();
+  const [ordT, ordW, convs, human, coms, prods, sec] = await Promise.all([
+    sb.from("wk_orders").select("total").eq("shop_id", sid).neq("source", "test").gte("created_at", today.toISOString()),
+    sb.from("wk_orders").select("total,status").eq("shop_id", sid).neq("source", "test").gte("created_at", week),
+    sb.from("wk_conversations").select("id", { count: "exact", head: true }).eq("shop_id", sid).gte("last_message_at", week),
+    sb.from("wk_conversations").select("id", { count: "exact", head: true }).eq("shop_id", sid).eq("needs_human", true),
+    sb.from("wk_comments").select("status").eq("shop_id", sid).gte("created_at", week),
+    sb.from("wk_products").select("id", { count: "exact", head: true }).eq("shop_id", sid),
+    api("secrets_status").catch(() => ({})),
+  ]);
+  const weekOk = (ordW.data || []).filter((o) => o.status !== "annulee");
+  const replied = (coms.data || []).filter((c) => c.status === "repondu").length;
+  const steps = [
+    [!!S.shop.business_info, "Décrire la boutique pour l'IA", "Livraison, conditions, ton…", "settings"],
+    [(prods.count || 0) > 0, "Ajouter vos produits et prix", "L'IA ne donne que ces prix", "products"],
+    [Object.values(sec.ai || {}).some((x) => x.shop || x.platform), "IA gratuite (GitHub Models)", "Un jeton GitHub, 2 minutes", "settings"],
+    [!!S.shop.fb_page_id, "Connecter la page Facebook", S.shop.fb_page_name ? "Page : " + S.shop.fb_page_name : "Jeton de page Meta", "settings"],
+    [!!S.shop.sheet_webhook_url, "Relier Google Sheets (Converty)", "Les commandes confirmées y arrivent", "settings"],
+  ];
+  const done = steps.filter((s) => s[0]).length;
+  V.innerHTML = `
+  <div class="kpis">
+    <div class="kpi dark"><div class="l">Commandes aujourd'hui</div><div class="v">${(ordT.data || []).length}</div></div>
+    <div class="kpi"><div class="l">Chiffre confirmé (7 j)</div><div class="v">${dt3(weekOk.reduce((s, o) => s + Number(o.total), 0))}</div></div>
+    <div class="kpi"><div class="l">Conversations (7 j)</div><div class="v">${convs.count || 0}</div></div>
+    <div class="kpi"><div class="l">Commentaires répondus (7 j)</div><div class="v">${replied}</div></div>
+  </div>
+  ${human.count ? `<div class="card" style="margin-bottom:14px;border-color:#f3c7c8;background:#fff8f8"><div class="row"><b style="color:var(--red)">⚠ ${human.count} client(s) attendent un humain</b><button class="btn sm" style="margin-left:auto" onclick="go('messages')">Voir</button></div></div>` : ""}
+  <div class="grid2">
+    <div class="card">
+      <div class="row"><h3>Mise en route</h3><span class="badge ${done === 5 ? "b-green" : "b-amber"}" style="margin-left:auto">${done}/5</span></div>
+      <div style="margin-top:8px">${steps.map((s, i) => `<div class="check"><div class="dot ${s[0] ? "ok" : ""}">${s[0] ? "✓" : i + 1}</div><div class="grow"><b style="font-size:14px">${s[1]}</b><div class="hint" style="margin:2px 0 0">${esc(s[2])}</div></div>${s[0] ? "" : `<button class="btn sm ghost" onclick="go('${s[3]}')">Faire</button>`}</div>`).join("")}</div>
+    </div>
+    <div class="card">
+      <h3>L'agent en ce moment</h3>
+      <div style="margin-top:10px">
+        <div class="toggle-row"><div class="grow"><b>Réponses IA Messenger</b><div class="hint">Répond, conseille, confirme les commandes</div></div><label class="switch"><input type="checkbox" ${S.shop.ai_enabled ? "checked" : ""} onchange="setShop({ai_enabled:this.checked})"><span></span></label></div>
+        <div class="toggle-row"><div class="grow"><b>Réponses aux commentaires</b><div class="hint">Réponse publique + message privé avec le prix</div></div><label class="switch"><input type="checkbox" ${S.shop.comments_enabled ? "checked" : ""} onchange="setShop({comments_enabled:this.checked})"><span></span></label></div>
+        <div class="toggle-row"><div class="grow"><b>Masquer spam et insultes</b><div class="hint">Cache automatiquement les commentaires toxiques</div></div><label class="switch"><input type="checkbox" ${S.shop.hide_negative_comments ? "checked" : ""} onchange="setShop({hide_negative_comments:this.checked})"><span></span></label></div>
+      </div>
+      <button class="btn mint" style="margin-top:14px;width:100%" onclick="go('test')">${icon("bot")} Tester l'agent maintenant</button>
+    </div>
+  </div>`;
+}
+async function setShop(patch) {
+  const { error } = await sb.from("wk_shops").update(patch).eq("id", S.shop.id);
+  if (error) return toast(error.message, true);
+  Object.assign(S.shop, patch); toast("Enregistré ✓");
+}
+
+/* ===================== MESSAGES ===================== */
+async function vMessages() {
+  $("#view").innerHTML = `<div class="tabs" id="convTabs">
+      <span class="tab on" data-f="all">Toutes</span><span class="tab" data-f="human">À traiter</span><span class="tab" data-f="paused">IA en pause</span></div>
+    <div class="inbox ${S.conv ? "open" : ""}" id="inbox"><div class="convs" id="convList"></div><div class="thread" id="thread"><div class="empty">Choisissez une conversation</div></div></div>`;
+  S.convFilter = "all";
+  $("#convTabs").onclick = (e) => { const t = e.target.closest(".tab"); if (!t) return; S.convFilter = t.dataset.f; [...$("#convTabs").children].forEach((x) => x.classList.toggle("on", x === t)); refreshConvs(); };
+  await refreshConvs();
+  if (S.conv) openConv(S.conv);
+}
+async function refreshConvs() {
+  let q = sb.from("wk_conversations").select("*").eq("shop_id", S.shop.id).neq("channel", "test").order("last_message_at", { ascending: false }).limit(100);
+  if (S.convFilter === "human") q = q.eq("needs_human", true);
+  if (S.convFilter === "paused") q = q.eq("ai_paused", true);
+  const { data } = await q;
+  const el = $("#convList"); if (!el) return;
+  el.innerHTML = (data || []).length ? data.map((c) => `
+    <div class="conv ${c.id === S.conv ? "on" : ""}" onclick="openConv('${c.id}')">
+      <div class="avatar">${esc(initials(c.customer_name))}</div>
+      <div class="grow" style="min-width:0">
+        <div class="n">${esc(c.customer_name || "Client")} ${c.needs_human ? '<span class="badge b-red">humain</span>' : c.ai_paused ? '<span class="badge b-amber">pause</span>' : ""}${c.channel === "instagram" ? '<span class="badge b-blue">IG</span>' : ""}<span class="muted small" style="margin-left:auto;font-weight:400">${ago(c.last_message_at)}</span></div>
+        <div class="p">${esc(c.last_message)}</div>
+      </div></div>`).join("") : '<div class="empty">Aucune conversation.<br><span class="small">Les messages Messenger apparaîtront ici en direct.</span></div>';
+}
+async function openConv(id) {
+  S.conv = id;
+  $("#inbox")?.classList.add("open");
+  document.querySelectorAll(".conv").forEach((c) => c.classList.toggle("on", c.getAttribute("onclick").includes(id)));
+  const [{ data: c }, { data: msgs }] = await Promise.all([
+    sb.from("wk_conversations").select("*").eq("id", id).single(),
+    sb.from("wk_messages").select("*").eq("conversation_id", id).order("created_at").limit(300),
+  ]);
+  $("#thread").innerHTML = `
+    <div class="thread-h">
+      <button class="btn sm ghost back-btn" onclick="S.conv=null;$('#inbox').classList.remove('open')">←</button>
+      <div class="avatar">${esc(initials(c.customer_name))}</div>
+      <div class="grow" style="min-width:0"><b>${esc(c.customer_name || "Client")}</b>${c.needs_human ? `<div class="small" style="color:var(--red)">${esc(c.human_reason || "Attend un humain")}</div>` : ""}</div>
+      ${c.needs_human ? `<button class="btn sm ghost" onclick="convUpdate('${id}',{needs_human:false})">Traité ✓</button>` : ""}
+      <span class="small muted">IA</span><label class="switch" title="IA active pour ce client"><input type="checkbox" ${c.ai_paused ? "" : "checked"} onchange="convUpdate('${id}',{ai_paused:!this.checked})"><span></span></label>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="composer"><textarea id="replyBox" placeholder="Répondre en tant que la page… (met l'IA en pause)"></textarea><button class="btn mint" id="sendBtn">Envoyer</button></div>`;
+  (msgs || []).forEach(appendMsg);
+  $("#sendBtn").onclick = (e) => busy(e.target, async () => {
+    const text = $("#replyBox").value.trim(); if (!text) return;
+    await api("send_reply", { conversation_id: id, text });
+    await sb.from("wk_conversations").update({ ai_paused: true }).eq("id", id);
+    $("#replyBox").value = "";
+  });
+}
+function appendMsg(m) {
+  const box = $("#msgs"); if (!box) return;
+  const who = { customer: "", ai: "IA Wakil", agent: "Équipe", system: "" }[m.role];
+  box.insertAdjacentHTML("beforeend", `<div class="m ${m.role}" dir="auto">${who ? `<div class="who">${who} · ${dt(m.created_at)}</div>` : ""}${esc(m.content)}</div>`);
+  box.scrollTop = box.scrollHeight;
+}
+async function convUpdate(id, patch) { await sb.from("wk_conversations").update(patch).eq("id", id); openConv(id); refreshConvs(); refreshCounts(); }
+
+/* ===================== COMMENTAIRES ===================== */
+async function vComments() {
+  const { data } = await sb.from("wk_comments").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(100);
+  const sentB = { positif: "b-green", commande: "b-green", question: "b-blue", negatif: "b-red", spam: "b-red", neutre: "" };
+  const stB = { repondu: ["Répondu", "b-green"], en_attente: ["En attente", "b-amber"], ignore: ["Ignoré", ""], erreur: ["Erreur", "b-red"] };
+  $("#view").innerHTML = `<p class="muted small" style="margin-bottom:12px">L'IA répond publiquement en 1 phrase et envoie le prix en message privé — la technique qui transforme les commentaires en commandes.</p>
+  <div class="list">${(data || []).length ? data.map((c) => `
+    <div class="item">
+      <div class="item-h"><b>${esc(c.from_name || "Utilisateur")}</b>
+        ${c.sentiment ? `<span class="badge ${sentB[c.sentiment] || ""}">${esc(c.sentiment)}</span>` : ""}
+        <span class="badge ${stB[c.status][1]}">${stB[c.status][0]}</span>${c.hidden ? '<span class="badge b-red">masqué</span>' : ""}
+        <span class="muted small" style="margin-left:auto">${ago(c.created_at)}</span></div>
+      <div dir="auto">${esc(c.message)}</div>
+      ${c.public_reply ? `<div class="reply" dir="auto"><span class="small muted">Réponse publique · </span>${esc(c.public_reply)}</div>` : ""}
+      ${c.private_reply ? `<div class="reply priv" dir="auto"><span class="small muted">Message privé · </span>${esc(c.private_reply)}</div>` : ""}
+      ${c.error ? `<div class="hint" style="color:var(--red)">${esc(c.error)}</div>` : ""}
+    </div>`).join("") : '<div class="empty card">Aucun commentaire pour le moment.<br><span class="small">Dès qu\'un client commente une publication de la page, l\'IA répond ici en direct.</span></div>'}</div>`;
+}
+
+/* ===================== COMMANDES ===================== */
+const OST = { nouvelle: ["Nouvelle", "b-blue"], confirmee: ["Confirmée", "b-green"], annulee: ["Annulée", "b-red"], envoyee: ["Envoyée", "b-blue"], livree: ["Livrée", "b-green"], retour: ["Retour", "b-red"] };
+async function vOrders(filter = S.orderFilter || "all") {
+  S.orderFilter = filter;
+  let q = sb.from("wk_orders").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(300);
+  if (filter === "test") q = q.eq("source", "test"); else q = q.neq("source", "test");
+  if (!["all", "test", "sheet"].includes(filter)) q = q.eq("status", filter);
+  if (filter === "sheet") q = q.eq("sheet_status", "erreur");
+  const { data } = await q; S.orders = data || [];
+  const tabs = [["all", "Toutes"], ["confirmee", "Confirmées"], ["envoyee", "Envoyées"], ["annulee", "Annulées"], ["sheet", "Erreur Sheets"], ["test", "Tests"]];
+  $("#view").innerHTML = `
+    <div class="row wrap" style="margin-bottom:12px"><div class="tabs" style="margin:0">${tabs.map((t) => `<span class="tab ${t[0] === filter ? "on" : ""}" onclick="vOrders('${t[0]}')">${t[1]}</span>`).join("")}</div>
+    <button class="btn sm ghost" style="margin-left:auto" onclick="exportCSV()">Exporter CSV</button></div>
+    ${S.orders.length ? `<div class="tbl"><table><thead><tr><th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th>Sheets</th></tr></thead><tbody>
+    ${S.orders.map((o) => `<tr>
+      <td><b>${esc(o.ref)}</b><div class="small muted">${dt(o.created_at)}</div><span class="badge">${esc(o.source)}</span></td>
+      <td><b>${esc(o.customer_name)}</b><div class="small"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><div class="small muted">${esc(o.gouvernorat)} — ${esc(o.address)}</div></td>
+      <td class="small">${(o.items || []).map((i) => `${i.quantity}× ${esc(i.product)}${i.variant ? " (" + esc(i.variant) + ")" : ""}`).join("<br>")}</td>
+      <td><b>${dt3(o.total)}</b><div class="small muted">dont livr. ${dt3(o.delivery_fee)}</div></td>
+      <td><select style="padding:6px 8px;width:auto" onchange="setOrder('${o.id}',this.value)">${Object.entries(OST).map(([k, v]) => `<option value="${k}" ${k === o.status ? "selected" : ""}>${v[0]}</option>`).join("")}</select></td>
+      <td>${o.sheet_status === "ok" ? '<span class="badge b-green">✓ envoyée</span>' : o.sheet_status === "ignore" ? '<span class="badge">—</span>' : `<span class="badge ${o.sheet_status === "erreur" ? "b-red" : "b-amber"}" title="${esc(o.sheet_error)}">${o.sheet_status === "erreur" ? "erreur" : "en attente"}</span><br><button class="btn sm ghost" style="margin-top:6px" onclick="busy(this,()=>api('resend_order',{order_id:'${o.id}'}).then(r=>{toast(r.ok?'Envoyée ✓':'Échec, voir Réglages',!r.ok);vOrders()}))">Renvoyer</button>`}</td>
+    </tr>`).join("")}</tbody></table></div>` : '<div class="empty card">Aucune commande ici.</div>'}`;
+}
+async function setOrder(id, status) { const { error } = await sb.from("wk_orders").update({ status }).eq("id", id); toast(error ? error.message : "Statut mis à jour ✓", !!error); }
+function exportCSV() {
+  const rows = [["Date", "Référence", "Nom", "Téléphone", "Gouvernorat", "Adresse", "Produits", "Sous-total", "Livraison", "Total", "Statut", "Source"]];
+  S.orders.forEach((o) => rows.push([dt(o.created_at), o.ref, o.customer_name, o.phone, o.gouvernorat, o.address, (o.items || []).map((i) => `${i.quantity}x ${i.product}${i.variant ? " " + i.variant : ""}`).join(" | "), o.subtotal, o.delivery_fee, o.total, OST[o.status][0], o.source]));
+  const csv = "\uFEFF" + rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `commandes-${S.shop.name}.csv`; a.click();
+}
+
+/* ===================== PUBLICITÉS ===================== */
+async function vAds() {
+  const [{ data: prods }, { data: posts }] = await Promise.all([
+    sb.from("wk_products").select("name,price").eq("shop_id", S.shop.id),
+    sb.from("wk_posts").select("*").eq("shop_id", S.shop.id).order("created_at", { ascending: false }).limit(20),
+  ]);
+  $("#view").innerHTML = `
+  <div class="card">
+    <h3>Générer des textes publicitaires</h3>
+    <p class="hint">3 angles différents, prêts pour une pub Meta ou une publication de page.</p>
+    <div class="grid2">
+      <div><label>Produit</label><select id="adProd"><option value="">Toute la boutique</option>${(prods || []).map((p) => `<option>${esc(p.name)} — ${dt3(p.price)}</option>`).join("")}</select></div>
+      <div><label>Objectif</label><select id="adGoal"><option>Ventes en message (Messenger)</option><option>Visites de la boutique Converty</option><option>Notoriété / nouvelle page</option><option>Relance d'anciens clients</option></select></div>
+      <div><label>Offre (facultatif)</label><input id="adOffer" placeholder="ex : livraison gratuite ce week-end"></div>
+      <div><label>Langue</label><select id="adLang"><option>Derja tunisienne en lettres arabes</option><option>Derja en arabizi (lettres latines)</option><option>Français</option><option>Arabe + français</option></select></div>
+    </div>
+    <label>Style</label><input id="adStyle" value="jeune, direct, avec emojis">
+    <button class="btn mint" style="margin-top:14px" id="genBtn">✨ Générer 3 variantes</button>
+    <div class="variants" id="variants"></div>
+  </div>
+  <h3 style="margin:22px 0 10px">Publications</h3>
+  <div class="list">${(posts || []).length ? posts.map((p) => `<div class="item"><div class="item-h"><span class="badge ${{ publie: "b-green", programme: "b-blue", erreur: "b-red", brouillon: "" }[p.status]}">${p.status}</span><span class="muted small">${dt(p.scheduled_at || p.created_at)}</span>${p.fb_post_id ? `<a class="small" style="margin-left:auto" target="_blank" href="https://facebook.com/${esc(p.fb_post_id)}">Voir sur Facebook ↗</a>` : ""}</div><div class="small" dir="auto" style="white-space:pre-wrap">${esc(p.content.slice(0, 280))}${p.content.length > 280 ? "…" : ""}</div>${p.error ? `<div class="hint" style="color:var(--red)">${esc(p.error)}</div>` : ""}</div>`).join("") : '<div class="empty card">Aucune publication encore.</div>'}</div>`;
+  $("#genBtn").onclick = (e) => busy(e.target, async () => {
+    const r = await api("generate_ads", { product: $("#adProd").value, goal: $("#adGoal").value, offer: $("#adOffer").value, language: $("#adLang").value, style: $("#adStyle").value });
+    S.variants = r.variants || [];
+    $("#variants").innerHTML = S.variants.map((v, i) => `
+      <div class="item variant"><div class="angle">${esc(v.angle)}</div>
+        <div class="pt" dir="auto">${esc(v.primary_text)}</div>
+        <div class="small"><b>Titre :</b> ${esc(v.headline)}</div>
+        <div class="small"><b>Description :</b> ${esc(v.description)}</div>
+        <div class="small"><b>Bouton :</b> ${esc(v.cta)}</div>
+        <div class="small muted" style="margin-top:4px">${esc(v.hashtags)}</div>
+        <div class="hint">🎨 Visuel : ${esc(v.image_idea)}</div>
+        <div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="copy(S.variants[${i}].primary_text)">Copier</button><button class="btn sm" onclick="publishModal(${i})">Publier sur la page</button></div>
+      </div>`).join("");
+  });
+}
+function publishModal(i) {
+  const v = S.variants[i];
+  modal(`<h2>Publier sur ${esc(S.shop.fb_page_name || "la page")}</h2>
+    <label>Texte</label><textarea id="pText" rows="8" dir="auto">${esc(v.primary_text + (v.hashtags ? "\n\n" + v.hashtags : ""))}</textarea>
+    <label>Image (facultatif)</label><input type="file" id="pImg" accept="image/*">
+    <div class="hint">Créez le visuel sur Canva puis importez-le ici.</div>
+    <label>Programmer (facultatif)</label><input type="datetime-local" id="pWhen">
+    <div class="hint">Laissez vide pour publier tout de suite.</div>
+    <div class="row" style="margin-top:18px;justify-content:flex-end"><button class="btn ghost" onclick="closeModal()">Annuler</button><button class="btn mint" id="pBtn">Publier</button></div>`);
+  $("#pBtn").onclick = (e) => busy(e.target, async () => {
+    let image_url = null; const f = $("#pImg").files[0];
+    if (f) {
+      const path = `${S.shop.id}/${Date.now()}-${f.name.replace(/[^\w.]/g, "")}`;
+      const { error } = await sb.storage.from("wk-visuels").upload(path, f); if (error) throw error;
+      image_url = sb.storage.from("wk-visuels").getPublicUrl(path).data.publicUrl;
+    }
+    const when = $("#pWhen").value;
+    await api("publish_post", { content: $("#pText").value, image_url, scheduled_at: when ? new Date(when).toISOString() : null });
+    closeModal(); toast(when ? "Publication programmée ✓" : "Publié sur Facebook ✓"); vAds();
+  });
+}
+
+/* ===================== TESTER ===================== */
+function vTest() {
+  S.sim = S.sim || [];
+  $("#view").innerHTML = `<p class="muted small" style="margin-bottom:10px">Parlez à l'agent comme un client (derja, arabe, français). Les commandes test n'arrivent pas sur Google Sheets.</p>
+    <div class="sim"><div class="msgs" id="msgs"></div>
+    <div class="composer"><textarea id="simBox" placeholder="ex : 3aslema, 9adeh el box ?"></textarea><button class="btn mint" id="simBtn">Envoyer</button></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm ghost" onclick="S.sim=[];vTest()">Nouvelle conversation</button></div>`;
+  S.sim.forEach((m) => appendMsg({ ...m, created_at: new Date() }));
+  const send = (e) => busy($("#simBtn"), async () => {
+    const text = $("#simBox").value.trim(); if (!text) return;
+    $("#simBox").value = ""; const m = { role: "customer", content: text }; S.sim.push(m); appendMsg({ ...m, created_at: new Date() });
+    const r = await api("test_agent", { history: S.sim.filter((x) => x.role !== "system") });
+    if (r.reply) { const a = { role: "ai", content: r.reply }; S.sim.push(a); appendMsg({ ...a, created_at: new Date() }); }
+    if (r.order) { const s = { role: "system", content: `✅ Commande test ${r.order.ref} : ${dt3(r.order.total)} — ${r.order.customer_name}, ${r.order.phone}` }; S.sim.push(s); appendMsg(s); }
+    if (r.human) { const s = { role: "system", content: "🙋 Transfert à un humain : " + r.human }; S.sim.push(s); appendMsg(s); }
+  });
+  $("#simBtn").onclick = send;
+  $("#simBox").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+}
+
+/* ===================== PRODUITS ===================== */
+async function vProducts() {
+  const { data } = await sb.from("wk_products").select("*").eq("shop_id", S.shop.id).order("created_at");
+  S.products = data || [];
+  $("#view").innerHTML = `<div class="row" style="margin-bottom:12px"><p class="muted small grow">L'IA ne propose que ces produits et ces prix. Mettez les tailles/couleurs dans « Variantes ».</p><button class="btn mint" onclick="productModal()">+ Produit</button></div>
+  <div class="list">${S.products.length ? S.products.map((p, i) => `<div class="item"><div class="item-h"><b>${esc(p.name)}</b><span class="badge b-green">${dt3(p.price)}</span>${p.in_stock ? "" : '<span class="badge b-red">rupture</span>'}<button class="btn sm ghost" style="margin-left:auto" onclick="productModal(${i})">Modifier</button></div>
+    ${p.variants ? `<div class="small">${esc(p.variants)}</div>` : ""}${p.description ? `<div class="small muted">${esc(p.description)}</div>` : ""}</div>`).join("") : '<div class="empty card">Ajoutez votre premier produit.</div>'}</div>`;
+}
+function productModal(i) {
+  const p = i !== undefined ? S.products[i] : { name: "", price: "", variants: "", description: "", in_stock: true };
+  modal(`<h2>${i !== undefined ? "Modifier" : "Nouveau"} produit</h2>
+    <label>Nom</label><input id="prN" value="${esc(p.name)}" placeholder="ex : Box Haut 4 pièces">
+    <label>Prix (DT)</label><input id="prP" type="number" step="0.001" value="${esc(p.price)}">
+    <label>Variantes</label><input id="prV" value="${esc(p.variants)}" placeholder="Tailles : S, M, L, XL | Couleurs : noir, beige">
+    <label>Description pour l'IA</label><textarea id="prD" placeholder="Ce qu'il y a dedans, matière, conseils de taille…">${esc(p.description)}</textarea>
+    <div class="toggle-row" style="border:0"><div class="grow"><b>En stock</b></div><label class="switch"><input type="checkbox" id="prS" ${p.in_stock ? "checked" : ""}><span></span></label></div>
+    <div class="row" style="margin-top:14px">${i !== undefined ? '<button class="btn danger" id="prDel">Supprimer</button>' : ""}<span class="grow"></span><button class="btn ghost" onclick="closeModal()">Annuler</button><button class="btn mint" id="prBtn">Enregistrer</button></div>`);
+  $("#prBtn").onclick = (e) => busy(e.target, async () => {
+    const row = { shop_id: S.shop.id, name: $("#prN").value.trim(), price: Number($("#prP").value || 0), variants: $("#prV").value.trim(), description: $("#prD").value.trim(), in_stock: $("#prS").checked };
+    if (!row.name) throw new Error("Nom obligatoire");
+    const { error } = p.id ? await sb.from("wk_products").update(row).eq("id", p.id) : await sb.from("wk_products").insert(row);
+    if (error) throw error; closeModal(); vProducts();
+  });
+  if (p.id) $("#prDel").onclick = async () => { if (!confirm("Supprimer ce produit ?")) return; await sb.from("wk_products").delete().eq("id", p.id); closeModal(); vProducts(); };
+}
+
+/* ===================== RÉGLAGES ===================== */
+async function vSettings() {
+  const s = S.shop; const sec = await api("secrets_status").catch((e) => ({ error: e.message }));
+  const aiOk = Object.values(sec.ai || {}).some((x) => x.shop || x.platform);
+  $("#view").innerHTML = `
+  <div class="grid2" style="align-items:start">
+    <div class="card">
+      <h3>Boutique & personnalité de l'IA</h3>
+      <label>Nom</label><input id="sName" value="${esc(s.name)}">
+      <label>Lien Converty</label><input id="sUrl" value="${esc(s.converty_url)}" placeholder="https://…converty.shop">
+      <label>Informations pour l'IA</label><textarea id="sInfo" rows="6" placeholder="Qui vous êtes, ce que vous vendez, conditions (pas d'échange…), horaires, FAQ…">${esc(s.business_info)}</textarea>
+      <div class="grid2"><div><label>Frais de livraison (DT)</label><input id="sFee" type="number" step="0.001" value="${esc(s.delivery_fee)}"></div>
+      <div><label>Modèle IA</label><input id="sModel" value="${esc(s.ai_model || "")}" placeholder="par défaut selon le moteur"></div></div>
+      <label>Livraison</label><input id="sDel" value="${esc(s.delivery_info)}">
+      <label>Ton</label><input id="sTone" value="${esc(s.tone)}">
+      <label>Langues</label><input id="sLang" value="${esc(s.languages)}">
+      <div class="toggle-row" style="margin-top:10px"><div class="grow"><b>Message privé sous les commentaires</b><div class="hint">Envoie le prix en privé au client qui commente</div></div><label class="switch"><input type="checkbox" id="sPriv" ${s.comment_private_reply ? "checked" : ""}><span></span></label></div>
+      <button class="btn mint" style="margin-top:12px" id="saveShop">Enregistrer</button>
+    </div>
+
+    <div class="list" style="gap:12px">
+      <div class="card">
+        <div class="row"><h3>1. IA gratuite</h3><span class="badge ${aiOk ? "b-green" : "b-amber"}" style="margin-left:auto">${aiOk ? "active ✓" : "à faire"}</span></div>
+        <label>Moteur principal</label>
+        <select id="aiProv">${[["github", "GitHub Models (GPT-4.1 mini) — recommandé"], ["groq", "Groq (Llama 3.3 70B, open source)"], ["gemini", "Google Gemini"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "github") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul sur un autre moteur dont la clé est enregistrée. Mettez-en au moins deux.</p>
+        ${[["github_token", "github", "Jeton GitHub", "github_pat_…", 'Sur <a href="https://github.com/settings/personal-access-tokens/new" target="_blank">github.com › Fine-grained token</a>, dans « Permissions », mettez <b>Models : Read</b>, puis générez.'],
+           ["groq_api_key", "groq", "Clé Groq", "gsk_…", 'Gratuite, sans carte : <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>'],
+           ["gemini_api_key", "gemini", "Clé Gemini", "AIza…", 'Gratuite : <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>']].map(([k, id, l, ph, h]) => `
+          <label>${l} ${sec.ai?.[id]?.shop ? '<span class="badge b-green">enregistrée</span>' : sec.ai?.[id]?.platform ? '<span class="badge b-blue">plateforme</span>' : ""}</label>
+          <div class="row"><input type="password" data-k="${k}" placeholder="${ph}"><button class="btn sm" onclick="saveKey(this)">OK</button></div><p class="hint">${h}</p>`).join("")}
+        <button class="btn sm ghost" style="margin-top:10px" id="aiTest">Tester l'IA</button>
+      </div>
+
+      <div class="card">
+        <div class="row"><h3>2. Page Facebook</h3><span class="badge ${s.fb_page_id ? "b-green" : "b-amber"}" style="margin-left:auto">${s.fb_page_id ? "connectée ✓" : "à faire"}</span></div>
+        ${s.fb_page_id ? `<p class="small" style="margin-top:6px">Page : <b>${esc(s.fb_page_name)}</b> (${esc(s.fb_page_id)})${s.ig_account_id ? " + Instagram ✓" : ""}</p>` : ""}
+        <p class="hint">Collez le <b>jeton d'accès de la page</b> (longue durée) depuis Meta Developers. Le bouton vérifie le jeton et abonne la page aux messages et commentaires.</p>
+        <div class="row" style="margin-top:8px"><input id="pTok" type="password" placeholder="EAAG…"><button class="btn sm" id="pSave">Connecter</button></div>
+        <p class="hint" style="margin-top:12px">URL de rappel du webhook (à mettre dans l'app Meta) :</p>
+        <div class="code"><span>${esc(sec.webhook_url || "")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.webhook_url || "")}')">Copier</button></div>
+      </div>
+
+      <div class="card">
+        <div class="row"><h3>3. Google Sheets → Converty</h3><span class="badge ${s.sheet_webhook_url ? "b-green" : "b-amber"}" style="margin-left:auto">${s.sheet_webhook_url ? "reliée ✓" : "à faire"}</span></div>
+        <p class="hint">Dans votre Google Sheet : Extensions › Apps Script, collez le script Wakil et remplacez le code secret par :</p>
+        <div class="code"><span>${esc(sec.sheet_secret || "—")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.sheet_secret || "")}')">Copier</button></div>
+        <label>URL de l'application Web (…/exec)</label>
+        <div class="row"><input id="shUrl" value="${esc(s.sheet_webhook_url)}" placeholder="https://script.google.com/macros/s/…/exec"><button class="btn sm" id="shSave">OK</button></div>
+        <button class="btn sm ghost" style="margin-top:10px" id="shTest">Envoyer une commande test</button>
+      </div>
+    </div>
+  </div>`;
+  $("#saveShop").onclick = (e) => busy(e.target, async () => {
+    const patch = { name: $("#sName").value.trim(), converty_url: $("#sUrl").value.trim() || null, business_info: $("#sInfo").value, delivery_fee: Number($("#sFee").value || 0), ai_model: $("#sModel").value.trim() || null, delivery_info: $("#sDel").value, tone: $("#sTone").value, languages: $("#sLang").value, comment_private_reply: $("#sPriv").checked };
+    const { error } = await sb.from("wk_shops").update(patch).eq("id", s.id); if (error) throw error;
+    Object.assign(S.shop, patch); toast("Enregistré ✓"); loadShops(s.id);
+  });
+  $("#aiProv").onchange = (e) => setShop({ ai_provider: e.target.value });
+  $("#aiTest").onclick = (e) => busy(e.target, async () => { const r = await api("test_ai"); toast(`${r.provider} répond : ${r.reply}`); });
+  $("#pSave").onclick = (e) => busy(e.target, async () => {
+    const tok = $("#pTok").value.trim(); if (!tok) throw new Error("Collez le jeton");
+    await api("save_secrets", { fb_page_token: tok });
+    const r = await api("connect_page");
+    toast("Page « " + r.page.name + " » connectée ✓"); await loadShops(s.id); vSettings();
+  });
+  $("#shSave").onclick = (e) => busy(e.target, async () => { await setShop({ sheet_webhook_url: $("#shUrl").value.trim() || null }); vSettings(); });
+  $("#shTest").onclick = (e) => busy(e.target, async () => { await api("test_sheet"); toast("Ligne test ajoutée dans Google Sheets ✓"); });
+}
+
+async function saveKey(btn) {
+  const inp = btn.previousElementSibling, v = inp.value.trim(); if (!v) return toast("Collez la clé", true);
+  await busy(btn, async () => { await api("save_secrets", { [inp.dataset.k]: v }); toast("Clé enregistrée ✓"); vSettings(); });
+}
+
+/* ===================== ADMIN ===================== */
+async function vAdmin() {
+  const [{ data: shops }, { data: profiles }, { data: orders }] = await Promise.all([
+    sb.from("wk_shops").select("*").order("created_at", { ascending: false }),
+    sb.from("wk_profiles").select("*"),
+    sb.from("wk_orders").select("shop_id,total,status,created_at").neq("source", "test").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()),
+  ]);
+  const byShop = {}; (orders || []).forEach((o) => { (byShop[o.shop_id] ||= { n: 0, ca: 0 }); byShop[o.shop_id].n++; if (o.status !== "annulee") byShop[o.shop_id].ca += Number(o.total); });
+  const email = (id) => profiles.find((p) => p.id === id)?.email || "?";
+  $("#view").innerHTML = `
+  <div class="kpis">
+    <div class="kpi dark"><div class="l">Boutiques</div><div class="v">${shops.length}</div></div>
+    <div class="kpi"><div class="l">Clients (comptes)</div><div class="v">${profiles.length}</div></div>
+    <div class="kpi"><div class="l">Commandes IA (30 j)</div><div class="v">${(orders || []).length}</div></div>
+    <div class="kpi"><div class="l">CA généré (30 j)</div><div class="v">${dt3(Object.values(byShop).reduce((s, x) => s + x.ca, 0))}</div></div>
+  </div>
+  <div class="tbl"><table><thead><tr><th>Boutique</th><th>Propriétaire</th><th>Page</th><th>Commandes 30 j</th><th>Formule</th><th>Statut</th></tr></thead><tbody>
+  ${shops.map((s) => `<tr><td><b>${esc(s.name)}</b><div class="small muted">créée le ${dt(s.created_at)}</div></td><td class="small">${esc(email(s.owner_id))}</td>
+    <td class="small">${s.fb_page_name ? esc(s.fb_page_name) : '<span class="muted">non connectée</span>'}</td>
+    <td>${byShop[s.id]?.n || 0}<div class="small muted">${dt3(byShop[s.id]?.ca || 0)}</div></td>
+    <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{plan:this.value})">${["essai", "starter", "pro", "illimite"].map((p) => `<option ${p === s.plan ? "selected" : ""}>${p}</option>`).join("")}</select></td>
+    <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+async function adminShop(id, patch) { const { error } = await sb.from("wk_shops").update(patch).eq("id", id); toast(error ? error.message : "Mis à jour ✓", !!error); }
+
+/* ===================== START ===================== */
+(async () => {
+  if (SUPABASE_URL.startsWith("__")) { document.body.innerHTML = '<div class="empty">Configurez SUPABASE_URL et SUPABASE_ANON_KEY dans index.html</div>'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session?.user) boot(session.user); else $("#auth").classList.remove("hidden");
+})();
+</script>
+</body>
+</html>
