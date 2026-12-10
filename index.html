@@ -216,6 +216,7 @@ const IC = {
   msg: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   com: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
   box: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  wa: '<path d="M3 21l1.6-4.7A9 9 0 1 1 8 20z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-2-1-1 .8a4 4 0 0 1-2.1-2.1l.8-1-1-2z"/>',
   ad: '<path d="M3 10v4h3l6 5V5L6 10z"/><path d="M16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14"/>',
   bot: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01"/>',
   tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
@@ -229,7 +230,7 @@ const icon = (n) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="cu
 const S = { user: null, profile: null, shops: [], shop: null, view: "home", conv: null, channels: [], counts: {} };
 const VIEWS = [
   ["home", "Accueil", "home"], ["messages", "Messages", "msg"], ["comments", "Commentaires", "com"],
-  ["orders", "Commandes", "box"], ["ads", "Publicités", "ad"], ["test", "Tester l'agent", "bot"],
+  ["orders", "Commandes", "box"], ["confirm", "Confirmations", "wa"], ["ads", "Publicités", "ad"], ["test", "Tester l'agent", "bot"],
   ["products", "Produits", "tag"], ["settings", "Réglages", "cog"],
 ];
 
@@ -338,7 +339,7 @@ function go(view) {
   S.view = view; location.hash = view;
   $("#title").textContent = VIEWS.find((v) => v[0] === view)[1];
   renderNav();
-  ({ home: vHome, messages: vMessages, comments: vComments, orders: vOrders, ads: vAds, test: vTest, products: vProducts, settings: vSettings, admin: vAdmin })[view]();
+  ({ home: vHome, messages: vMessages, comments: vComments, orders: vOrders, confirm: vConfirm, ads: vAds, test: vTest, products: vProducts, settings: vSettings, admin: vAdmin })[view]();
   window.scrollTo(0, 0);
 }
 
@@ -474,7 +475,7 @@ async function openConv(id) {
 function appendMsg(m) {
   const box = $("#msgs"); if (!box) return;
   const who = { customer: "", ai: "IA Wakil", agent: "Équipe", system: "" }[m.role];
-  box.insertAdjacentHTML("beforeend", `<div class="m ${m.role}" dir="auto">${who ? `<div class="who">${who} · ${dt(m.created_at)}</div>` : ""}${esc(m.content)}</div>`);
+  box.insertAdjacentHTML("beforeend", `<div class="m ${m.role}" dir="auto">${who ? `<div class="who">${who} · ${dt(m.created_at)}</div>` : ""}${m.image ? `<img src="${esc(m.image)}" style="max-width:180px;border-radius:10px;display:block;margin-bottom:4px">` : ""}${esc(m.content)}</div>`);
   box.scrollTop = box.scrollHeight;
 }
 async function convUpdate(id, patch) { await sb.from("wk_conversations").update(patch).eq("id", id); openConv(id); refreshConvs(); refreshCounts(); }
@@ -601,12 +602,71 @@ function vTest() {
     const text = $("#simBox").value.trim(); if (!text) return;
     $("#simBox").value = ""; const m = { role: "customer", content: text }; S.sim.push(m); appendMsg({ ...m, created_at: new Date() });
     const r = await api("test_agent", { history: S.sim.filter((x) => x.role !== "system") });
+    (r.images || []).forEach((im) => { const a = { role: "ai", content: "[photo] " + im.product, image: im.url }; S.sim.push(a); appendMsg({ ...a, created_at: new Date() }); });
     if (r.reply) { const a = { role: "ai", content: r.reply }; S.sim.push(a); appendMsg({ ...a, created_at: new Date() }); }
     if (r.order) { const s = { role: "system", content: `✅ Commande test ${r.order.ref} : ${dt3(r.order.total)} — ${r.order.customer_name}, ${r.order.phone}` }; S.sim.push(s); appendMsg(s); }
     if (r.human) { const s = { role: "system", content: "🙋 Transfert à un humain : " + r.human }; S.sim.push(s); appendMsg(s); }
   });
   $("#simBtn").onclick = send;
   $("#simBox").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } };
+}
+
+/* ===================== CONFIRMATIONS WHATSAPP (commandes Converty) ===================== */
+const DEF_WA = "Asslema {prenom} \u{1F60A}\nM3ak {boutique}. Wsoltna commande mte3ek n\u00b0{ref} :\n{produits}\nTotal : {total} (livraison comprise) \u{1F69A}\nAdresse : {adresse}\nNconfirmiwha ? Jawebna b \u00ab ey \u00bb w nab3thoulek fi 24-48h \u{1F64F}";
+const CVS = { pending: ["En attente", "b-amber"], confirmed: ["Confirmée", "b-green"], cancelled: ["Annulée", "b-red"], canceled: ["Annulée", "b-red"], rejected: ["Annulée", "b-red"], shipped: ["Expédiée", "b-blue"], delivered: ["Livrée", "b-green"], returned: ["Retour", "b-red"] };
+const waPhone = (p) => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.length === 8) d = "216" + d; return d; };
+function waText(o) {
+  const t = S.shop.wa_template || DEF_WA;
+  const first = String(o.customer_name || "").trim().split(/\s+/)[0] || "";
+  const prods = (o.items || []).map((i) => `- ${i.quantity}× ${i.product}${i.options ? " (" + i.options + ")" : ""}`).join("\n");
+  return t.split("{prenom}").join(first).split("{nom}").join(o.customer_name || "").split("{boutique}").join(S.shop.name)
+    .split("{ref}").join(o.reference || "").split("{produits}").join(prods).split("{total}").join(dt3(o.total))
+    .split("{adresse}").join([o.address, o.city].filter(Boolean).join(", "));
+}
+async function vConfirm(filter = S.cfFilter || "todo", sync = true) {
+  S.cfFilter = filter;
+  if (!S.shop.converty_store_id) { $("#view").innerHTML = '<div class="empty card">Connectez d\'abord votre boutique Converty dans <a href="#settings">Réglages</a> : chaque nouvelle commande apparaîtra ici avec un bouton WhatsApp.</div>'; return; }
+  if (sync) { $("#view").innerHTML = '<div class="empty card">Récupération des commandes Converty…</div>'; try { await api("converty_sync_orders"); } catch (e) { toast(e.message, true); } }
+  let q = sb.from("wk_cv_orders").select("*").eq("shop_id", S.shop.id).order("ordered_at", { ascending: false }).limit(200);
+  if (filter === "todo") q = q.is("wa_sent_at", null).eq("cv_status", "pending");
+  if (filter === "sent") q = q.not("wa_sent_at", "is", null).eq("cv_status", "pending");
+  const { data } = await q; S.cvo = data || [];
+  const tabs = [["todo", "À contacter"], ["sent", "Message envoyé"], ["all", "Toutes"]];
+  $("#view").innerHTML = `
+    <div class="row wrap" style="margin-bottom:12px"><div class="tabs" style="margin:0">${tabs.map((t) => `<span class="tab ${t[0] === filter ? "on" : ""}" onclick="vConfirm('${t[0]}',false)">${t[1]}</span>`).join("")}</div>
+    <button class="btn sm ghost" style="margin-left:auto" onclick="vConfirm(S.cfFilter,true)">Actualiser</button><button class="btn sm ghost" onclick="waTemplateModal()">Modifier le message</button></div>
+    <p class="muted small" style="margin-bottom:10px">Chaque commande Converty apparaît ici. Le bouton <b>WhatsApp</b> ouvre la conversation avec le message déjà écrit : il suffit d'appuyer sur Envoyer. Ensuite, confirmez ou annulez : Converty est mis à jour.</p>
+    ${S.cvo.length ? `<div class="tbl"><table><thead><tr><th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>
+    ${S.cvo.map((o, i) => `<tr>
+      <td><b>#${esc(o.reference)}</b><div class="small muted">${dt(o.ordered_at)}</div></td>
+      <td><b>${esc(o.customer_name)}</b><div class="small"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><div class="small muted">${esc([o.address, o.city].filter(Boolean).join(", "))}</div></td>
+      <td class="small">${(o.items || []).map((it) => `${it.quantity}× ${esc(it.product)}${it.options ? " (" + esc(it.options) + ")" : ""}`).join("<br>")}</td>
+      <td><b>${dt3(o.total)}</b></td>
+      <td>${(() => { const st = CVS[o.cv_status] || [o.cv_status || "—", ""]; return `<span class="badge ${st[1]}">${esc(st[0])}</span>`; })()}${o.wa_sent_at ? `<div class="small muted">WhatsApp ✓ ${dt(o.wa_sent_at)}</div>` : ""}</td>
+      <td style="white-space:nowrap"><button class="btn sm mint" onclick="openWa(${i})">WhatsApp</button>
+        ${o.cv_status === "pending" ? `<button class="btn sm ghost" onclick="busy(this,()=>cvStatus(${i},'confirmed'))">✓ Confirmer</button><button class="btn sm ghost" onclick="busy(this,()=>cvStatus(${i},'rejected'))">✗ Annuler</button>` : ""}</td>
+    </tr>`).join("")}</tbody></table></div>` : `<div class="empty card">${filter === "todo" ? "Aucune commande à contacter 🎉" : "Aucune commande ici."}</div>`}`;
+}
+async function openWa(i) {
+  const o = S.cvo[i];
+  if (!waPhone(o.phone)) return toast("Pas de numéro pour cette commande", true);
+  window.open(`https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(waText(o))}`, "_blank");
+  if (!o.wa_sent_at) { await sb.from("wk_cv_orders").update({ wa_sent_at: new Date().toISOString() }).eq("id", o.id); setTimeout(() => vConfirm(S.cfFilter, false), 800); }
+}
+async function cvStatus(i, status) {
+  const r = await api("converty_set_status", { id: S.cvo[i].id, status });
+  toast(r.converty_ok ? (status === "confirmed" ? "Confirmée dans Converty ✓" : "Annulée dans Converty ✓") : "Noté dans Wakil — Converty a refusé : " + (r.converty_error || ""), !r.converty_ok);
+  vConfirm(S.cfFilter, false);
+}
+function waTemplateModal() {
+  modal(`<h2>Message WhatsApp</h2>
+    <p class="small muted">Variables : {prenom} {nom} {boutique} {ref} {produits} {total} {adresse}</p>
+    <textarea id="waT" rows="9">${esc(S.shop.wa_template || DEF_WA)}</textarea>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" onclick="$('#waT').value=DEF_WA">Message par défaut</button><button class="btn mint" style="margin-left:auto" id="waSave">Enregistrer</button></div>`);
+  $("#waSave").onclick = () => busy($("#waSave"), async () => {
+    const v = $("#waT").value.trim(); const { error } = await sb.from("wk_shops").update({ wa_template: v === DEF_WA ? null : v }).eq("id", S.shop.id);
+    if (error) throw error; S.shop.wa_template = v === DEF_WA ? null : v; closeModal(); toast("Message enregistré ✓"); vConfirm(S.cfFilter, false);
+  });
 }
 
 /* ===================== PRODUITS ===================== */
@@ -652,6 +712,7 @@ async function vSettings() {
       <label>Ton</label><input id="sTone" value="${esc(s.tone)}">
       <label>Langues</label><input id="sLang" value="${esc(s.languages)}">
       <div class="toggle-row" style="margin-top:10px"><div class="grow"><b>Message privé sous les commentaires</b><div class="hint">Envoie le prix en privé au client qui commente</div></div><label class="switch"><input type="checkbox" id="sPriv" ${s.comment_private_reply ? "checked" : ""}><span></span></label></div>
+      <div class="toggle-row" style="margin-top:10px"><div class="grow"><b>Envoyer les photos des produits</b><div class="hint">L'IA envoie la photo Converty quand le client la demande</div></div><label class="switch"><input type="checkbox" id="sPhotos" ${s.send_photos !== false ? "checked" : ""}><span></span></label></div>
       <button class="btn mint" style="margin-top:12px" id="saveShop">Enregistrer</button>
     </div>
 
@@ -726,7 +787,7 @@ async function vSettings() {
     </div>
   </div>`;
   $("#saveShop").onclick = (e) => busy(e.target, async () => {
-    const patch = { name: $("#sName").value.trim(), converty_url: $("#sUrl").value.trim() || null, business_info: $("#sInfo").value, delivery_fee: Number($("#sFee").value || 0), ai_model: $("#sModel").value.trim() || null, delivery_info: $("#sDel").value, tone: $("#sTone").value, languages: $("#sLang").value, comment_private_reply: $("#sPriv").checked };
+    const patch = { name: $("#sName").value.trim(), converty_url: $("#sUrl").value.trim() || null, business_info: $("#sInfo").value, delivery_fee: Number($("#sFee").value || 0), ai_model: $("#sModel").value.trim() || null, delivery_info: $("#sDel").value, tone: $("#sTone").value, languages: $("#sLang").value, comment_private_reply: $("#sPriv").checked, send_photos: $("#sPhotos").checked };
     const { error } = await sb.from("wk_shops").update(patch).eq("id", s.id); if (error) throw error;
     Object.assign(S.shop, patch); toast("Enregistré ✓"); loadShops(s.id);
   });
