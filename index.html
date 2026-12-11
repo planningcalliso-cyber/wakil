@@ -915,9 +915,9 @@ async function vAdmin() {
     <button class="btn sm" style="margin-top:10px" id="fbAdminSave">Enregistrer</button></div>
   <div class="card" style="margin-bottom:14px"><div class="row"><h3>Clés IA de la plateforme</h3><span class="badge" id="aiAdminBadge" style="margin-left:auto">…</span></div>
     <p class="hint">Utilisées par toutes les boutiques qui n'ont pas leurs propres clés : vos clients n'ont rien à remplir. Les quotas gratuits sont partagés entre ces boutiques.</p>
-    <label>Clé Groq (gratuite : console.groq.com/keys)</label><input id="paGroq" type="password" placeholder="gsk_…">
-    <label>Clé Gemini (gratuite : aistudio.google.com/apikey)</label><input id="paGemini" type="password" placeholder="AIza…">
-    <label>Clé OpenRouter (gratuite : openrouter.ai/keys)</label><input id="paOr" type="password" placeholder="sk-or-…">
+    <label>Clé Groq (gratuite : console.groq.com/keys)</label><input id="paGroq" type="text" autocomplete="off" spellcheck="false" placeholder="gsk_…">
+    <label>Clé Gemini (gratuite : aistudio.google.com/apikey)</label><input id="paGemini" type="text" autocomplete="off" spellcheck="false" placeholder="AIza…">
+    <label>Clé OpenRouter (gratuite : openrouter.ai/keys)</label><input id="paOr" type="text" autocomplete="off" spellcheck="false" placeholder="sk-or-…">
     <button class="btn sm" style="margin-top:10px" id="aiAdminSave">Enregistrer</button></div>
   <div class="card" style="margin-bottom:14px" id="cvAdmin"><div class="row"><h3>App Converty de la plateforme</h3><span class="badge" id="cvAdminBadge" style="margin-left:auto">…</span></div>
     <p class="hint">Créée une seule fois dans Converty (Intégrations › Applications › Apps externes › Intégration personnalisée). Elle permet à chaque boutique de connecter SON Converty en 1 clic.</p>
@@ -939,7 +939,7 @@ async function vAdmin() {
 async function fbAdminLoad() {
   const show = (r) => { const a = r.ai || {}; $("#aiAdminBadge").textContent = ["groq", "gemini", "openrouter"].filter((k) => a[k]).map((k) => k[0].toUpperCase() + k.slice(1)).join(" + ") + (a.groq || a.gemini ? " ✓" : "") || "à configurer"; $("#aiAdminBadge").className = "badge " + (a.groq || a.gemini ? "b-green" : "b-amber"); $("#fbRedirect").textContent = r.redirect_uri; $("#fbAdminBadge").textContent = r.app_secret ? "activée ✓" : "à configurer"; $("#fbAdminBadge").className = "badge " + (r.app_secret ? "b-green" : "b-amber"); };
   try { show(await fbApi("admin_status")); } catch (e) { $("#fbAdminBadge").textContent = "erreur"; }
-  $("#aiAdminSave").onclick = (e) => busy(e.target, async () => { if (!["#paGroq","#paGemini","#paOr"].some((x) => $(x).value.trim())) throw new Error("Collez d'abord au moins une clé (Groq) dans le champ, puis Enregistrer"); show(await fbApi("admin_set", { ai_groq: $("#paGroq").value, ai_gemini: $("#paGemini").value, ai_openrouter: $("#paOr").value })); ["#paGroq", "#paGemini", "#paOr"].forEach((x) => ($(x).value = "")); toast("Clés IA enregistrées ✓"); });
+  $("#aiAdminSave").onclick = (e) => busy(e.target, async () => { if (!["#paGroq","#paGemini","#paOr"].some((x) => $(x).value.trim())) throw new Error("Collez d'abord au moins une clé (Groq) dans le champ, puis Enregistrer"); show(await fbApi("admin_set", { ai_groq: $("#paGroq").value, ai_gemini: $("#paGemini").value, ai_openrouter: $("#paOr").value })); ["#paGroq", "#paGemini", "#paOr"].forEach((x) => ($(x).value = "")); const r2 = await fbApi("admin_status"); if (!(r2.ai || {}).groq && !(r2.ai || {}).gemini && !(r2.ai || {}).openrouter) throw new Error("Clé non enregistrée : réessayez"); toast("Clés IA enregistrées ✓"); });
   $("#fbAdminSave").onclick = (e) => busy(e.target, async () => { show(await fbApi("admin_set", { app_secret: $("#fbSecret").value, config_id: $("#fbCfg").value })); $("#fbSecret").value = ""; toast("Enregistré ✓"); });
 }
 async function cvAdminLoad() {
