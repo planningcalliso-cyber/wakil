@@ -778,6 +778,7 @@ async function vSettings() {
     <div class="list" style="gap:12px">
       <div class="card">
         <div class="row"><h3>1. IA gratuite</h3><span class="badge ${aiOk ? "b-green" : "b-amber"}" style="margin-left:auto">${aiOk ? "active ✓" : "à faire"}</span></div>
+        ${!["groq", "gemini", "openrouter", "cerebras"].some((k) => sec.ai?.[k]?.shop) && ["groq", "gemini"].some((k) => sec.ai?.[k]?.platform) ? '<p class="hint" style="color:var(--mint-d);font-weight:600;margin-top:6px">✓ L\'IA est fournie par Wakil : vous n\'avez rien à remplir ici. (Facultatif : ajoutez vos propres clés pour plus de capacité.)</p>' : ""}
         <label>Moteur principal</label>
         <select id="aiProv">${[["groq", "Groq — GPT-OSS 120B (gratuit, recommandé)"], ["cerebras", "Cerebras — GPT-OSS 120B (gratuit, très rapide)"], ["gemini", "Google Gemini (gratuit)"], ["openrouter", "OpenRouter — modèles gratuits"]].map(([v, l]) => `<option value="${v}" ${(s.ai_provider || "groq") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
         <p class="hint">Si le quota gratuit du moteur principal est atteint, Wakil passe tout seul au suivant (Groq → Cerebras → Gemini → OpenRouter). Plus vous mettez de clés, moins il y a de coupures.</p>
@@ -912,6 +913,12 @@ async function vAdmin() {
     <label>Clé secrète de l'app</label><input id="fbSecret" type="password" placeholder="clé secrète">
     <label>ID de configuration (Facebook Login for Business, facultatif)</label><input id="fbCfg" placeholder="config_id">
     <button class="btn sm" style="margin-top:10px" id="fbAdminSave">Enregistrer</button></div>
+  <div class="card" style="margin-bottom:14px"><div class="row"><h3>Clés IA de la plateforme</h3><span class="badge" id="aiAdminBadge" style="margin-left:auto">…</span></div>
+    <p class="hint">Utilisées par toutes les boutiques qui n'ont pas leurs propres clés : vos clients n'ont rien à remplir. Les quotas gratuits sont partagés entre ces boutiques.</p>
+    <label>Clé Groq (gratuite : console.groq.com/keys)</label><input id="paGroq" type="password" placeholder="gsk_…">
+    <label>Clé Gemini (gratuite : aistudio.google.com/apikey)</label><input id="paGemini" type="password" placeholder="AIza…">
+    <label>Clé OpenRouter (gratuite : openrouter.ai/keys)</label><input id="paOr" type="password" placeholder="sk-or-…">
+    <button class="btn sm" style="margin-top:10px" id="aiAdminSave">Enregistrer</button></div>
   <div class="card" style="margin-bottom:14px" id="cvAdmin"><div class="row"><h3>App Converty de la plateforme</h3><span class="badge" id="cvAdminBadge" style="margin-left:auto">…</span></div>
     <p class="hint">Créée une seule fois dans Converty (Intégrations › Applications › Apps externes › Intégration personnalisée). Elle permet à chaque boutique de connecter SON Converty en 1 clic.</p>
     <p class="hint" style="margin-top:8px">URI de redirection à déclarer dans l'app Converty :</p>
@@ -930,8 +937,9 @@ async function vAdmin() {
   cvAdminLoad(); fbAdminLoad();
 }
 async function fbAdminLoad() {
-  const show = (r) => { $("#fbRedirect").textContent = r.redirect_uri; $("#fbAdminBadge").textContent = r.app_secret ? "activée ✓" : "à configurer"; $("#fbAdminBadge").className = "badge " + (r.app_secret ? "b-green" : "b-amber"); };
+  const show = (r) => { const a = r.ai || {}; $("#aiAdminBadge").textContent = ["groq", "gemini", "openrouter"].filter((k) => a[k]).map((k) => k[0].toUpperCase() + k.slice(1)).join(" + ") + (a.groq || a.gemini ? " ✓" : "") || "à configurer"; $("#aiAdminBadge").className = "badge " + (a.groq || a.gemini ? "b-green" : "b-amber"); $("#fbRedirect").textContent = r.redirect_uri; $("#fbAdminBadge").textContent = r.app_secret ? "activée ✓" : "à configurer"; $("#fbAdminBadge").className = "badge " + (r.app_secret ? "b-green" : "b-amber"); };
   try { show(await fbApi("admin_status")); } catch (e) { $("#fbAdminBadge").textContent = "erreur"; }
+  $("#aiAdminSave").onclick = (e) => busy(e.target, async () => { show(await fbApi("admin_set", { ai_groq: $("#paGroq").value, ai_gemini: $("#paGemini").value, ai_openrouter: $("#paOr").value })); ["#paGroq", "#paGemini", "#paOr"].forEach((x) => ($(x).value = "")); toast("Clés IA enregistrées ✓"); });
   $("#fbAdminSave").onclick = (e) => busy(e.target, async () => { show(await fbApi("admin_set", { app_secret: $("#fbSecret").value, config_id: $("#fbCfg").value })); $("#fbSecret").value = ""; toast("Enregistré ✓"); });
 }
 async function cvAdminLoad() {
