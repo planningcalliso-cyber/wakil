@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wakil — تطبيق Meta متاعك</title>
+<style>
+  :root { --g:#0f2a22; --mint:#2fd39a; --bg:#f6f4ee; --card:#fff; --muted:#5d6b66; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Tahoma, Arial, sans-serif; background:var(--bg); color:#1d2a26; line-height:1.8; }
+  header { background:var(--g); color:#fff; padding:26px 18px; text-align:center; }
+  header h1 { margin:0; font-size:24px; }
+  header p { margin:6px 0 0; opacity:.85; }
+  main { max-width:760px; margin:0 auto; padding:18px; }
+  .card { background:var(--card); border-radius:14px; padding:18px 20px; margin:16px 0; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { margin:0 0 8px; font-size:19px; display:flex; align-items:center; gap:10px; }
+  .n { background:var(--mint); color:var(--g); width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; flex:none; }
+  ol { padding-right:22px; margin:6px 0; } li { margin:5px 0; }
+  b.fr, code { direction:ltr; unicode-bidi:embed; }
+  code { background:#eef3f0; padding:2px 6px; border-radius:6px; font-size:14px; }
+  .copy { display:flex; gap:8px; align-items:center; background:#eef3f0; border-radius:10px; padding:10px; margin:8px 0; direction:ltr; }
+  .copy span { flex:1; font-family:monospace; font-size:13px; word-break:break-all; }
+  button { background:var(--g); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-size:14px; cursor:pointer; }
+  .warn { background:#fff4e5; border-right:4px solid #f0a000; padding:10px 12px; border-radius:8px; margin:10px 0; }
+  .ok { background:#e8faf2; border-right:4px solid var(--mint); padding:10px 12px; border-radius:8px; margin:10px 0; }
+  footer { text-align:center; color:var(--muted); padding:20px; font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Wakil — تطبيق Meta متاعك</h1>
+  <p>باش الوكيل يجاوب كل الحرفاء في الميساجات. على PC، قريب 15 دقيقة.</p>
+</header>
+<main>
+
+  <div class="ok">علاش؟ فيسبوك يخلّي التطبيق يجاوب كل الناس كان كي يكون التطبيق متاع مولى الصفحة. كي تعمل التطبيق إنت، الوكيل يخدم مع كل الحرفاء، بلاش وبلا انتظار.</div>
+
+  <div class="card">
+    <h2><span class="n">1</span> نعملو التطبيق</h2>
+    <ol>
+      <li>حل <code>developers.facebook.com</code> بالحساب متاعك (الأدمين متاع صفحة Foryou) ← <b class="fr">Mes applications</b> ← <b class="fr">Créer une application</b>.</li>
+      <li>اسم التطبيق: <code>Foryou Wakil</code> ← الإيميل متاعك ← <b class="fr">Suivant</b>.</li>
+      <li>في «Cas d'utilisation» اختار <b class="fr">Interagir avec les clients sur Messenger from Meta</b> ← <b class="fr">Suivant</b>.</li>
+      <li>إذا سألك على <b class="fr">Portefeuille business</b>: اختار متاعك (ولا «Je ne veux pas en associer») ← <b class="fr">Créer l'application</b>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span> الويبهوك (Webhooks)</h2>
+    <ol>
+      <li>في التطبيق ← <b class="fr">Cas d'utilisation</b> ← <b class="fr">Personnaliser</b> ← <b class="fr">Paramètres de Messenger API</b>.</li>
+      <li>في «1. Configurez les webhooks»، عمّر:</li>
+    </ol>
+    <p><b class="fr">URL de rappel</b> :</p>
+    <div class="copy"><span id="u1">https://nwdaczjidzlxkltcpepy.supabase.co/functions/v1/wakil-webhook</span><button onclick="cp('u1',this)">Copier</button></div>
+    <p><b class="fr">Vérifier le token</b> :</p>
+    <div class="copy"><span id="u2">wakil-7819c90c5614</span><button onclick="cp('u2',this)">Copier</button></div>
+    <ol start="3">
+      <li>اضغط <b class="fr">Vérifier et enregistrer</b> ✅</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span> ربط الصفحة وجبد الجيتون (Token)</h2>
+    <ol>
+      <li>في نفس الصفحة، «2. Générez des tokens d'accès» ← <b class="fr">Associer une Page</b> ← اختار صفحة <b>Foryou.tn</b> ← كمّل وقبل الصلاحيات.</li>
+      <li>قدّام الصفحة، فعّل الاشتراك في الويبهوك (<b class="fr">Ajouter des abonnements</b>) وأكّد: <b class="fr">messages</b>، <b class="fr">messaging_postbacks</b>، <b class="fr">message_echoes</b>، <b class="fr">feed</b> ← <b class="fr">Enregistrer</b>.</li>
+      <li>اضغط <b class="fr">Générer un token</b> قدّام الصفحة ← أكّد «J'ai compris» ← انسخ الجيتون (يبدا بـ <code>EAA…</code>).</li>
+    </ol>
+    <div class="warn">⚠️ الجيتون هذا كيف كلمة السر: ما تبعثو لحتى حد. تحطو إنت برك في Wakil (الخطوة 4).</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">4</span> نحطو الجيتون في Wakil</h2>
+    <ol>
+      <li>حل Wakil ← <b class="fr">Réglages</b> ← البلوك <b class="fr">2. Page Facebook + Instagram</b>.</li>
+      <li>اضغط على السطر الصغير <b class="fr">Méthode manuelle (jeton)</b>.</li>
+      <li>الصق الجيتون في الخانة ← اضغط <b class="fr">Connecter</b> ✅</li>
+    </ol>
+    <div class="ok">لازم تشوف رسالة خضراء «Page connectée».</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">5</span> إنستغرام (اختياري)</h2>
+    <ol>
+      <li>في التطبيق ← <b class="fr">Paramètres Instagram</b> ← اربط حساب إنستغرام متاع البوتيك وقبل الصلاحيات.</li>
+      <li>في إنستغرام: <b class="fr">Paramètres ← Messages ← Outils connectés</b> ← فعّل <b class="fr">Autoriser l'accès aux messages</b>.</li>
+      <li>ارجع لـ Wakil ← عاود الخطوة 4 بجيتون جديد (باش ياخذ إنستغرام زادة).</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">6</span> التجربة</h2>
+    <ol>
+      <li>اطلب من صاحبك (موش أدمين) يبعث للصفحة: <code>3aslema 9adeh pack deux sacoche</code>.</li>
+      <li>الوكيل لازم يجاوب في ثواني. جرّب زادة تبعث تصويرة منتوج.</li>
+    </ol>
+    <div class="warn">إذا ما جاوبش: ابعث تصويرة الشاشة متاع «Paramètres de Messenger API» (من غير الجيتون) 🙏</div>
+  </div>
+
+</main>
+<footer>Wakil — Agent IA pour boutiques</footer>
+<script>
+function cp(id, b) { navigator.clipboard.writeText(document.getElementById(id).textContent); b.textContent = "✓ Copié"; }
+</script>
+</body>
+</html>
