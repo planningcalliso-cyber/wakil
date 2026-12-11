@@ -208,6 +208,22 @@ async function api(action, body = {}) {
   if (!r.ok || data.error) throw new Error(data.error || "Erreur");
   return data;
 }
+async function fbApi(action, body = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(`${SUPABASE_URL}/functions/v1/wakil-fb`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify({ action, shop_id: S.shop?.id, ...body }) });
+  const data = await r.json().catch(() => ({ error: "Réponse invalide" }));
+  if (!r.ok || data.error) throw new Error(data.error || "Erreur");
+  return data;
+}
+async function fbPick(id) {
+  const r = await fbApi("pending", { id });
+  modal(`<h2>Quelle page relier à « ${esc(S.shop.name)} » ?</h2><div class="list" style="margin-top:10px">${r.pages.map((p) => `<div class="item"><div class="item-h"><b>${esc(p.name)}</b>${p.instagram ? '<span class="badge b-green">+ Instagram</span>' : ""}<button class="btn sm mint" style="margin-left:auto" onclick="busy(this,()=>fbPickDo('${id}','${esc(p.id)}'))">Choisir</button></div></div>`).join("")}</div>`);
+}
+async function fbPickDo(id, pageId) {
+  const r = await fbApi("pick", { id, page_id: pageId });
+  closeModal(); toast(`Page « ${r.name} » connectée ✓${r.instagram ? " + Instagram" : ""}${r.comments ? "" : " (messages seulement)"}`);
+  await loadShops(S.shop.id); go("settings");
+}
 async function busy(btn, fn) { const t = btn.innerHTML; btn.disabled = true; btn.innerHTML = "…"; try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = t; } }
 function copy(text) { navigator.clipboard.writeText(text).then(() => toast("Copié ✓")); }
 
@@ -283,6 +299,12 @@ async function boot(user) {
     setTimeout(() => toast(st === "ok" ? "✓ " + m : "Converty : " + (m || st), st !== "ok"), 800);
     history.replaceState(null, "", location.pathname + location.hash);
   }
+  if (qp.get("fb")) {
+    const st = qp.get("fb"), m = qp.get("msg") || "";
+    setTimeout(() => toast(st === "ok" ? "✓ " + m : "Facebook : " + (m || st), st !== "ok"), 800);
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+  if (qp.get("fbpick")) { S.fbPick = qp.get("fbpick"); history.replaceState(null, "", location.pathname + location.hash); }
   S.user = user;
   const { data: profile } = await sb.from("wk_profiles").select("*").eq("id", user.id).single();
   S.profile = profile;
@@ -734,8 +756,11 @@ async function vSettings() {
       <div class="card">
         <div class="row"><h3>2. Page Facebook + Instagram</h3><span class="badge ${s.fb_page_id ? "b-green" : "b-amber"}" style="margin-left:auto">${s.fb_page_id ? "connectée ✓" : "à faire"}</span></div>
         ${s.fb_page_id ? `<p class="small" style="margin-top:6px">Page : <b>${esc(s.fb_page_name)}</b> (${esc(s.fb_page_id)})</p><p class="small">${s.ig_account_id ? "Instagram : relié ✓ (messages + commentaires)" : '<span class="muted">Instagram : non relié — liez votre compte Instagram professionnel à la page, puis recliquez sur Connecter.</span>'}</p>` : ""}
-        <p class="hint">Collez le <b>jeton d'accès de la page</b> (longue durée) depuis Meta Developers. Le bouton vérifie le jeton et abonne la page aux messages et commentaires.</p>
-        <div class="row" style="margin-top:8px"><input id="pTok" type="password" placeholder="EAAG…"><button class="btn sm" id="pSave">Connecter</button></div>
+        <button class="btn" id="fbLogin" style="margin-top:10px;background:#1877F2;color:#fff;width:100%">${s.fb_page_id ? "Changer de page (Facebook)" : "Connecter avec Facebook"}</button>
+        <p class="hint" style="margin-top:6px">Connectez-vous avec le compte Facebook qui gère la page, cochez la page (et son Instagram), puis acceptez.</p>
+        <details style="margin-top:8px"><summary class="small muted">Méthode manuelle (jeton)</summary>
+        <p class="hint">Collez le <b>jeton d'accès de la page</b> (longue durée) depuis Meta Developers.</p>
+        <div class="row" style="margin-top:8px"><input id="pTok" type="password" placeholder="EAAG…"><button class="btn sm" id="pSave">Connecter</button></div></details>
         <p class="hint" style="margin-top:12px">URL de rappel du webhook (à mettre dans l'app Meta) :</p>
         <div class="code"><span>${esc(sec.webhook_url || "")}</span><button class="btn sm ghost" onclick="copy('${esc(sec.webhook_url || "")}')">Copier</button></div>
       </div>
@@ -793,6 +818,8 @@ async function vSettings() {
   });
   $("#aiProv").onchange = (e) => setShop({ ai_provider: e.target.value, ai_model: e.target.value === "groq" ? "openai/gpt-oss-120b" : null });
   $("#aiTest").onclick = (e) => busy(e.target, async () => { const r = await api("test_ai"); toast(`${r.provider} répond : ${r.reply}`); });
+  $("#fbLogin").onclick = (e) => busy(e.target, async () => { const r = await fbApi("url"); location.href = r.url; });
+  if (S.fbPick) { const id = S.fbPick; S.fbPick = null; fbPick(id).catch((e) => toast(e.message, true)); }
   $("#pSave").onclick = (e) => busy(e.target, async () => {
     const tok = $("#pTok").value.trim(); if (!tok) throw new Error("Collez le jeton");
     await api("save_secrets", { fb_page_token: tok });
@@ -842,6 +869,12 @@ async function vAdmin() {
     <div class="kpi"><div class="l">Commandes IA (30 j)</div><div class="v">${(orders || []).length}</div></div>
     <div class="kpi"><div class="l">CA généré (30 j)</div><div class="v">${dt3(Object.values(byShop).reduce((s, x) => s + x.ca, 0))}</div></div>
   </div>
+  <div class="card" style="margin-bottom:14px"><div class="row"><h3>App Meta « Wakil IA » (bouton Connecter avec Facebook)</h3><span class="badge" id="fbAdminBadge" style="margin-left:auto">…</span></div>
+    <p class="hint">Meta for Developers › Wakil IA › Paramètres de l'app › Général › <b>Clé secrète</b> (Afficher). Collez-la ici. URI de redirection à déclarer dans Facebook Login :</p>
+    <div class="code"><span id="fbRedirect">…</span><button class="btn sm ghost" onclick="copy($('#fbRedirect').textContent)">Copier</button></div>
+    <label>Clé secrète de l'app</label><input id="fbSecret" type="password" placeholder="clé secrète">
+    <label>ID de configuration (Facebook Login for Business, facultatif)</label><input id="fbCfg" placeholder="config_id">
+    <button class="btn sm" style="margin-top:10px" id="fbAdminSave">Enregistrer</button></div>
   <div class="card" style="margin-bottom:14px" id="cvAdmin"><div class="row"><h3>App Converty de la plateforme</h3><span class="badge" id="cvAdminBadge" style="margin-left:auto">…</span></div>
     <p class="hint">Créée une seule fois dans Converty (Intégrations › Applications › Apps externes › Intégration personnalisée). Elle permet à chaque boutique de connecter SON Converty en 1 clic.</p>
     <p class="hint" style="margin-top:8px">URI de redirection à déclarer dans l'app Converty :</p>
@@ -857,7 +890,12 @@ async function vAdmin() {
     <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td>
     <td><button class="btn sm danger" onclick="deleteShopModal('${s.id}')">Supprimer</button></td></tr>`).join("")}
   </tbody></table></div>`;
-  cvAdminLoad();
+  cvAdminLoad(); fbAdminLoad();
+}
+async function fbAdminLoad() {
+  const show = (r) => { $("#fbRedirect").textContent = r.redirect_uri; $("#fbAdminBadge").textContent = r.app_secret ? "activée ✓" : "à configurer"; $("#fbAdminBadge").className = "badge " + (r.app_secret ? "b-green" : "b-amber"); };
+  try { show(await fbApi("admin_status")); } catch (e) { $("#fbAdminBadge").textContent = "erreur"; }
+  $("#fbAdminSave").onclick = (e) => busy(e.target, async () => { show(await fbApi("admin_set", { app_secret: $("#fbSecret").value, config_id: $("#fbCfg").value })); $("#fbSecret").value = ""; toast("Enregistré ✓"); });
 }
 async function cvAdminLoad() {
   try {
