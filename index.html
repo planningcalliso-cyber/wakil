@@ -637,29 +637,38 @@ function vTest() {
 const DEF_WA = "Asslema {prenom} \u{1F60A}\nM3ak {boutique}. Wsoltna commande mte3ek n\u00b0{ref} :\n{produits}\nTotal : {total} (livraison comprise) \u{1F69A}\nAdresse : {adresse}\nNconfirmiwha ? Jawebna b \u00ab ey \u00bb w nab3thoulek fi 24-48h \u{1F64F}";
 const CVS = { pending: ["En attente", "b-amber"], confirmed: ["Confirmée", "b-green"], cancelled: ["Annulée", "b-red"], canceled: ["Annulée", "b-red"], rejected: ["Annulée", "b-red"], shipped: ["Expédiée", "b-blue"], delivered: ["Livrée", "b-green"], returned: ["Retour", "b-red"] };
 const waPhone = (p) => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.length === 8) d = "216" + d; return d; };
+const shopOf = (o) => (S.shops || []).find((x) => x.id === o.shop_id) || S.shop;
 function waText(o) {
-  const t = S.shop.wa_template || DEF_WA;
+  const sh = shopOf(o);
+  const t = sh.wa_template || DEF_WA;
   const first = String(o.customer_name || "").trim().split(/\s+/)[0] || "";
   const prods = (o.items || []).map((i) => `- ${i.quantity}× ${i.product}${i.options ? " (" + i.options + ")" : ""}`).join("\n");
-  return t.split("{prenom}").join(first).split("{nom}").join(o.customer_name || "").split("{boutique}").join(S.shop.name)
+  return t.split("{prenom}").join(first).split("{nom}").join(o.customer_name || "").split("{boutique}").join(sh.name)
     .split("{ref}").join(o.reference || "").split("{produits}").join(prods).split("{total}").join(dt3(o.total))
     .split("{adresse}").join([o.address, o.city].filter(Boolean).join(", "));
 }
 async function vConfirm(filter = S.cfFilter || "todo", sync = true) {
   S.cfFilter = filter;
-  if (!S.shop.converty_store_id) { $("#view").innerHTML = '<div class="empty card">Connectez d\'abord votre boutique Converty dans <a href="#settings">Réglages</a> : chaque nouvelle commande apparaîtra ici avec un bouton WhatsApp.</div>'; return; }
-  if (sync) { $("#view").innerHTML = '<div class="empty card">Récupération des commandes Converty…</div>'; try { await api("converty_sync_orders"); } catch (e) { toast(e.message, true); } }
-  let q = sb.from("wk_cv_orders").select("*").eq("shop_id", S.shop.id).order("ordered_at", { ascending: false }).limit(200);
+  const isAdmin = S.profile?.role === "admin";
+  const all = isAdmin && S.cfAll;
+  const cvShops = all ? (S.shops || []).filter((x) => x.converty_store_id) : [S.shop];
+  if (!all && !S.shop.converty_store_id) { $("#view").innerHTML = '<div class="empty card">Connectez d\'abord votre boutique Converty dans <a href="#settings">Réglages</a> : chaque nouvelle commande apparaîtra ici avec un bouton WhatsApp.</div>'; return; }
+  if (sync) {
+    $("#view").innerHTML = '<div class="empty card">Récupération des commandes Converty…</div>';
+    await Promise.all(cvShops.map((x) => api("converty_sync_orders", { shop_id: x.id }).catch((e) => toast(`${x.name} : ${e.message}`, true))));
+  }
+  let q = sb.from("wk_cv_orders").select("*").in("shop_id", cvShops.map((x) => x.id)).order("ordered_at", { ascending: false }).limit(300);
   if (filter === "todo") q = q.is("wa_sent_at", null).eq("cv_status", "pending");
   if (filter === "sent") q = q.not("wa_sent_at", "is", null).eq("cv_status", "pending");
   const { data } = await q; S.cvo = data || [];
   const tabs = [["todo", "À contacter"], ["sent", "Message envoyé"], ["all", "Toutes"]];
   $("#view").innerHTML = `
     <div class="row wrap" style="margin-bottom:12px"><div class="tabs" style="margin:0">${tabs.map((t) => `<span class="tab ${t[0] === filter ? "on" : ""}" onclick="vConfirm('${t[0]}',false)">${t[1]}</span>`).join("")}</div>
+    ${isAdmin ? `<label class="small" style="margin-left:12px;display:flex;align-items:center;gap:6px"><input type="checkbox" ${all ? "checked" : ""} onchange="S.cfAll=this.checked;vConfirm(S.cfFilter,true)" style="width:auto"> Toutes les boutiques</label>` : ""}
     <button class="btn sm ghost" style="margin-left:auto" onclick="vConfirm(S.cfFilter,true)">Actualiser</button><button class="btn sm ghost" onclick="waTemplateModal()">Modifier le message</button></div>
     <p class="muted small" style="margin-bottom:10px">Chaque commande Converty apparaît ici. Le bouton <b>WhatsApp</b> ouvre la conversation avec le message déjà écrit : il suffit d'appuyer sur Envoyer. Ensuite, confirmez ou annulez : Converty est mis à jour.</p>
-    ${S.cvo.length ? `<div class="tbl"><table><thead><tr><th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>
-    ${S.cvo.map((o, i) => `<tr>
+    ${S.cvo.length ? `<div class="tbl"><table><thead><tr>${all ? "<th>Boutique</th>" : ""}<th>Réf / date</th><th>Client</th><th>Produits</th><th>Total</th><th>Statut</th><th></th></tr></thead><tbody>
+    ${S.cvo.map((o, i) => `<tr>${all ? `<td><b>${esc(shopOf(o).name)}</b></td>` : ""}
       <td><b>#${esc(o.reference)}</b><div class="small muted">${dt(o.ordered_at)}</div></td>
       <td><b>${esc(o.customer_name)}</b><div class="small"><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div><div class="small muted">${esc([o.address, o.city].filter(Boolean).join(", "))}</div></td>
       <td class="small">${(o.items || []).map((it) => `${it.quantity}× ${esc(it.product)}${it.options ? " (" + esc(it.options) + ")" : ""}`).join("<br>")}</td>
@@ -676,7 +685,7 @@ async function openWa(i) {
   if (!o.wa_sent_at) { await sb.from("wk_cv_orders").update({ wa_sent_at: new Date().toISOString() }).eq("id", o.id); setTimeout(() => vConfirm(S.cfFilter, false), 800); }
 }
 async function cvStatus(i, status) {
-  const r = await api("converty_set_status", { id: S.cvo[i].id, status });
+  const r = await api("converty_set_status", { id: S.cvo[i].id, status, shop_id: S.cvo[i].shop_id });
   toast(r.converty_ok ? (status === "confirmed" ? "Confirmée dans Converty ✓" : "Annulée dans Converty ✓") : "Noté dans Wakil — Converty a refusé : " + (r.converty_error || ""), !r.converty_ok);
   vConfirm(S.cfFilter, false);
 }
