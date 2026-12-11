@@ -329,16 +329,44 @@ $("#shopSelect").onchange = (e) => { S.shop = S.shops.find((s) => s.id === e.tar
 $("#newShopBtn").onclick = () => newShopModal();
 
 function newShopModal(first = false) {
-  modal(`<h2>${first ? "Bienvenue 👋 Créez votre boutique" : "Nouvelle boutique"}</h2>
-    <p class="muted small" style="margin-top:4px">Une boutique = une page Facebook + une boutique Converty.</p>
-    <label>Nom de la boutique</label><input id="nsName" placeholder="ex : Efrezli">
-    <label>Lien de la boutique Converty (facultatif)</label><input id="nsUrl" placeholder="https://maboutique.converty.shop">
-    <div class="row" style="margin-top:18px;justify-content:flex-end">${first ? "" : '<button class="btn ghost" onclick="closeModal()">Annuler</button>'}<button class="btn mint" id="nsBtn">Créer</button></div>`);
+  const chk = (id, label, on = true) => `<label class="small" style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="${id}" ${on ? "checked" : ""} style="width:auto"> ${label}</label>`;
+  modal(`<h2>${first ? "Bienvenue 👋 Inscrivez votre boutique" : "Nouvelle boutique"}</h2>
+    <p class="muted small" style="margin-top:4px">Ces infos servent à configurer votre agent IA. Vous pourrez tout modifier ensuite dans Réglages.</p>
+    <h3 style="margin-top:14px">1. Votre boutique</h3>
+    <label>Nom de la boutique *</label><input id="nsName" placeholder="ex : Foryouu">
+    <label>Lien de la boutique Converty</label><input id="nsUrl" placeholder="https://maboutique.converty.shop">
+    <label>Ce que vous vendez (en 1-2 phrases)</label><textarea id="nsWhat" rows="2" placeholder="ex : vêtements femme, tailles S à XL, livrés partout en Tunisie"></textarea>
+    <h3 style="margin-top:14px">2. Livraison et conditions</h3>
+    <div class="row"><div class="grow"><label>Frais de livraison (DT) *</label><input id="nsFee" type="number" step="0.5" placeholder="7"></div><div class="grow"><label>Délai</label><input id="nsDelay" placeholder="24-48h"></div></div>
+    <label>Échange / retour</label><select id="nsExch"><option value="Pas d'échange ni de retour.">Pas d'échange ni de retour</option><option value="Échange possible sous 3 jours (frais de livraison à la charge du client).">Échange sous 3 jours</option><option value="Échange et retour possibles sous 7 jours.">Échange et retour sous 7 jours</option></select>
+    <label>Le client peut ouvrir le colis avant de payer ?</label><select id="nsOpen"><option value="Le client peut ouvrir et vérifier le colis avant de payer.">Oui</option><option value="Le colis ne peut pas être ouvert avant le paiement.">Non</option></select>
+    <label>Autres infos utiles (horaires, promos permanentes, FAQ…)</label><textarea id="nsMore" rows="2"></textarea>
+    <h3 style="margin-top:14px">3. Comment l'IA parle</h3>
+    <label>Ton</label><select id="nsTone"><option value="chaleureux, court, tutoiement">Chaleureux, tutoiement</option><option value="poli, court, vouvoiement">Poli, vouvoiement</option><option value="dynamique, jeune, emojis">Jeune et dynamique</option></select>
+    <label>Langues de vos clients</label><div class="row wrap" style="gap:14px;margin-top:4px">${chk("nsL1", "Derja (3aslema…)")}${chk("nsL2", "Arabe")}${chk("nsL3", "Français")}</div>
+    <h3 style="margin-top:14px">4. Vous contacter</h3>
+    <label>Votre WhatsApp</label><input id="nsPhone" placeholder="+216 …">
+    <label>Lien de VOTRE profil Facebook (celui qui gère la page) *</label><input id="nsFb" placeholder="https://www.facebook.com/votre.profil">
+    <p class="hint">Nécessaire pour vous donner l'accès au bouton « Connecter avec Facebook ». Vous recevrez une invitation « Wakil IA » à accepter.</p>
+    <h3 style="margin-top:14px">5. Clé IA gratuite (facultatif maintenant)</h3>
+    <label>Clé Groq</label><input id="nsGroq" type="password" placeholder="gsk_…">
+    <p class="hint">Gratuite, sans carte : <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a> › Create API Key.</p>
+    <div class="row" style="margin-top:18px;justify-content:flex-end">${first ? "" : '<button class="btn ghost" onclick="closeModal()">Annuler</button>'}<button class="btn mint" id="nsBtn">Créer ma boutique</button></div>`);
   $("#nsBtn").onclick = (e) => busy(e.target, async () => {
-    const name = $("#nsName").value.trim(); if (!name) throw new Error("Donnez un nom");
-    const { data, error } = await sb.from("wk_shops").insert({ owner_id: S.user.id, name, converty_url: $("#nsUrl").value.trim() || null }).select().single();
+    const name = $("#nsName").value.trim(); if (!name) throw new Error("Donnez un nom à la boutique");
+    const fee = $("#nsFee").value; if (fee === "") throw new Error("Indiquez les frais de livraison");
+    const fb = $("#nsFb").value.trim(); if (!/facebook\.com|fb\.com/i.test(fb)) throw new Error("Collez le lien de votre profil Facebook");
+    const delay = $("#nsDelay").value.trim() || "24-48h";
+    const langs = [["nsL1", "derja tunisienne"], ["nsL2", "arabe"], ["nsL3", "français"]].filter(([id]) => $("#" + id).checked).map(([, l]) => l).join(", ") || "derja tunisienne, arabe, français";
+    const info = [$("#nsWhat").value.trim(), "Paiement à la livraison.", $("#nsExch").value, $("#nsOpen").value, $("#nsMore").value.trim()].filter(Boolean).join(" ");
+    const row = { owner_id: S.user.id, name, converty_url: $("#nsUrl").value.trim() || null, business_info: info, delivery_fee: Number(fee) || 0,
+      delivery_info: `Livraison partout en Tunisie en ${delay}, paiement à la livraison`, tone: $("#nsTone").value, languages: langs,
+      owner_phone: $("#nsPhone").value.trim() || null, owner_fb_profile: fb };
+    const { data, error } = await sb.from("wk_shops").insert(row).select().single();
     if (error) throw error;
-    localStorage.setItem("wakil_shop", data.id); closeModal(); await loadShops(data.id); go("settings"); toast("Boutique créée — configurez-la ici");
+    localStorage.setItem("wakil_shop", data.id); await loadShops(data.id);
+    const groq = $("#nsGroq").value.trim(); if (groq) { try { await api("save_secrets", { groq_api_key: groq }); } catch (_) { /* */ } }
+    closeModal(); go("settings"); toast("Boutique créée ✓ Il reste : Connecter avec Facebook + Converty");
   });
 }
 
@@ -893,7 +921,7 @@ async function vAdmin() {
     <button class="btn sm" style="margin-top:10px" id="cvAdminSave">Enregistrer</button></div>
   <div class="tbl"><table><thead><tr><th>Boutique</th><th>Propriétaire</th><th>Page</th><th>Commandes 30 j</th><th>Formule</th><th>Statut</th><th></th></tr></thead><tbody>
   ${shops.length ? "" : '<tr><td colspan="6" class="empty">Aucune boutique. Cliquez sur « + Nouvelle boutique ».</td></tr>'}${shops.map((s) => `<tr><td><a href="#" onclick="event.preventDefault();openShop('${s.id}')"><b>${esc(s.name)}</b></a><div class="small muted">créée le ${dt(s.created_at)}</div></td><td class="small">${s.owner_id === S.user.id ? '<span class="muted">vous</span>' : esc(email(s.owner_id))}${pending(s.id).length ? `<div><span class="badge b-amber">invitation : ${esc(pending(s.id).join(", "))}</span></div>` : ""}<div><button class="btn sm ghost" style="margin-top:6px" onclick="inviteModal('${s.id}')">Donner au gérant</button></div></td>
-    <td class="small">${s.fb_page_name ? esc(s.fb_page_name) : '<span class="muted">non connectée</span>'}</td>
+    <td class="small">${s.fb_page_name ? esc(s.fb_page_name) : '<span class="muted">non connectée</span>'}${s.owner_fb_profile ? `<div style="margin-top:4px"><a href="${esc(s.owner_fb_profile)}" target="_blank">profil FB</a>${s.owner_phone ? ` · <a href="https://wa.me/${esc(waPhone(s.owner_phone))}" target="_blank">WhatsApp</a>` : ""}</div>${s.fb_tester_added ? '<span class="badge b-green">testeur ✓</span>' : `<div><a class="btn sm ghost" style="margin-top:4px" href="https://developers.facebook.com/apps/2689366801579505/roles/roles/" target="_blank">Ajouter testeur</a> <button class="btn sm ghost" style="margin-top:4px" onclick="adminShop('${s.id}',{fb_tester_added:true}).then(vAdmin)">Fait ✓</button></div>`}` : ""}</td>
     <td>${byShop[s.id]?.n || 0}<div class="small muted">${dt3(byShop[s.id]?.ca || 0)}</div></td>
     <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{plan:this.value})">${["essai", "starter", "pro", "illimite"].map((p) => `<option ${p === s.plan ? "selected" : ""}>${p}</option>`).join("")}</select></td>
     <td><select style="padding:6px;width:auto" onchange="adminShop('${s.id}',{status:this.value})"><option value="active" ${s.status === "active" ? "selected" : ""}>active</option><option value="suspendue" ${s.status === "suspendue" ? "selected" : ""}>suspendue</option></select></td>
